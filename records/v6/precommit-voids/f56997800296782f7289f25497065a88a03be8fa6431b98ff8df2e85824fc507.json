@@ -1,0 +1,6 @@
+{
+  "schema": "identitybench.v6.precommit-void.v1",
+  "precommit_sha256": "f56997800296782f7289f25497065a88a03be8fa6431b98ff8df2e85824fc507",
+  "round": 34694723,
+  "failing_receipt_sha256": "fe80ac245c134ccf41dc063f7b46a133b81adad3e3ebc5cb608e2636adb18b7d"
+}
