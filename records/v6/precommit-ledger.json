@@ -15,6 +15,14 @@
       "precommit_sha256": "f56997800296782f7289f25497065a88a03be8fa6431b98ff8df2e85824fc507",
       "round": 34694723,
       "failing_receipt_sha256": "fe80ac245c134ccf41dc063f7b46a133b81adad3e3ebc5cb608e2636adb18b7d"
+    },
+    {
+      "kind": "precommit",
+      "precommit_sha256": "cf3c362ab206d0e04a450d5ea9554f31548aba00ae6b0967d72145ed8bd75ed5",
+      "version": "v6",
+      "round": 34709442,
+      "sealing": true,
+      "generator_bundle_sha256": "b0eab490dd9afeee2a40e8d239a9437dd32eebd662888f5469a151f0b8eaa258"
     }
   ]
 }
