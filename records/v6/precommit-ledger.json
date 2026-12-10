@@ -1,0 +1,13 @@
+{
+  "schema": "identitybench.v6.precommit-ledger.v1",
+  "entries": [
+    {
+      "kind": "precommit",
+      "precommit_sha256": "f56997800296782f7289f25497065a88a03be8fa6431b98ff8df2e85824fc507",
+      "version": "v6",
+      "round": 34694723,
+      "sealing": true,
+      "generator_bundle_sha256": "45a3aadf0cb543be25fcdc65d745e79376e9409f02b22d959bf7eb2e88d64a97"
+    }
+  ]
+}
