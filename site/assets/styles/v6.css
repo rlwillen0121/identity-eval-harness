@@ -40,7 +40,7 @@
   height: 54px;
 }
 .explorer-table .score-value {
-  color: var(--accent-ink);
+  color: light-dark(#000, var(--ink));
 }
 .explorer-table .model-name {
   font-weight: 560;
