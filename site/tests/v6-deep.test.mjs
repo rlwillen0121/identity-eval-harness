@@ -60,7 +60,8 @@ test('only allowlisted public aggregates are present, with no per-company artifa
     for (const x of [e.analysis.total_tokens, e.analysis.estimated_cost_usd, e.analysis.mean_task_time_s]) {
       assert.ok(x === null || (Number.isFinite(x) && x >= 0));
     }
-    for (const x of [e.og_total, e.ab_total]) assert.ok(Number.isInteger(x) && (x === 0 || x >= 3));
+    assert.equal(e.og_total === null, e.ab_total === null, 'withhold the safety breakdown as a pair');
+    for (const x of [e.og_total, e.ab_total]) assert.ok(x === null || (Number.isInteger(x) && (x === 0 || x >= 3)));
     assert.ok(e.activations === null || [0,72].includes(e.activations) || (e.activations >= 3 && e.activations <= 69));
   }
 });

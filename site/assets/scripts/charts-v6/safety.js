@@ -15,7 +15,8 @@ export function mount(root, data, store) {
     return { step, max: step * 4 };
   };
   const unit = (scenarios ?? 72) === 72 ? 'companies' : 'scenarios';
-  const view = chart(root, 'Score vs. safety errors', '', store, ({ width, canvas, tip }) => {
+  const note = models.length < (data.models?.length ?? 0) ? 'Runs with withheld safety totals are omitted.' : '';
+  const view = chart(root, 'Score vs. safety errors', note, store, ({ width, canvas, tip }) => {
     if (!models.length) {
       const p = document.createElement('p');
       p.className = 'status-note muted';
