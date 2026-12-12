@@ -1,22 +1,22 @@
 import { compact, duration, gSrrPct, num, pct, usd } from '../format.js';
-import { chart, el, log, linear, scatter, stepObstacles, stepPath, svgCanvas, text, ticks, yAxis } from './svg.js';
+import { chart, el, log, linear, scatter, lineObstacles, connectedPath, svgCanvas, text, ticks, yAxis } from './svg.js';
 
 const METRICS = [
   {
     id: 'cost', label: 'Cost', accessibleLabel: 'Estimated total cost', field: 'estimated_cost_usd',
-    title: 'cost', limit: 'each budget', zero: '$0',
+    title: 'cost', trend: 'cost rises', zero: '$0',
     axisLabel: 'Estimated run cost (USD, log scale)',
     tick: (value) => value < 1 ? usd(value) : `$${compact(value)}`,
   },
   {
     id: 'tokens', label: 'Tokens', accessibleLabel: 'Total tokens', field: 'total_tokens',
-    title: 'tokens', limit: 'each token budget', zero: '0 tokens',
+    title: 'tokens', trend: 'token use rises', zero: '0 tokens',
     axisLabel: 'Total tokens (log scale)',
     tick: compact,
   },
   {
     id: 'time', label: 'Time', accessibleLabel: 'Mean response time per company', field: 'mean_task_time_s',
-    title: 'response time', limit: 'each time limit', zero: '0s',
+    title: 'response time', trend: 'response time rises', zero: '0s',
     axisLabel: 'Response time per company (log scale)',
     tick: formatTimeTick,
   },
@@ -137,7 +137,7 @@ export function mount(root, data, store) {
     sub.className = 'chart-resource-key';
     const swatch = document.createElement('i');
     swatch.className = 'chart-resource-swatch';
-    sub.replaceChildren(swatch, document.createTextNode(`Highest ${score.toLowerCase()} within ${metric.limit}`));
+    sub.replaceChildren(swatch, document.createTextNode(`Best ${score.toLowerCase()} as ${metric.trend}`));
     const measured = models.filter((m) => Number.isFinite(m.scores?.[scoreMetric.id]) && Number.isFinite(valueOf(m, metric.field)));
     const positive = measured.filter((m) => valueOf(m, metric.field) > 0);
     const zero = measured.filter((m) => valueOf(m, metric.field) === 0);
@@ -181,7 +181,7 @@ export function mount(root, data, store) {
     }
     svg.append(text((plot.left + plot.right) / 2, 324, metric.axisLabel, { 'text-anchor': 'middle', class: 'chart-axis-title' }));
     const frontierPoints = frontier.map((m) => ({ x: x(valueOf(m, metric.field)), y: y(m.scores[scoreMetric.id]) }));
-    const line = el('path', { d: stepPath(frontierPoints, plot.right), class: 'chart-frontier', stroke: 'var(--accent)' });
+    const line = el('path', { d: connectedPath(frontierPoints), class: 'chart-frontier', stroke: 'var(--accent)' });
     svg.append(line);
     const ids = new Set(frontier.map((m) => m.id));
     const points = positive.map((m) => ({
@@ -202,7 +202,7 @@ export function mount(root, data, store) {
     const plan = labelPlan(positive, frontier, metric, width);
     const sync = scatter(svg, points, plot, store, tip, root, plan.ids, {
       labelMode: plan.mode, labelPriority: plan.priority, directLabelIds: plan.directIds,
-      obstacles: stepObstacles(frontierPoints, plot.right),
+      obstacles: lineObstacles(frontierPoints),
     });
     return (state) => {
       line.setAttribute('opacity', state.hover ? 0.35 : 1);

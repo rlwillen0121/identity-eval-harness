@@ -87,3 +87,35 @@ test('Deep ordering uses exact safety tenths, including negative scores and comp
   assert.ok(frontier.every((m, i) => m.usage.estimated_cost_usd > 0 && (!i || m.scores.ib_score > frontier[i - 1].scores.ib_score)));
   assert.equal(typeof mount, 'function');
 });
+
+test('the v6 line connects observed frontier dots directly and stops at the last run', async () => {
+  const { connectedPath, lineObstacles, placeLabels } = await import('../assets/scripts/charts-v6/svg.js');
+  const dots = [{x: 10, y: 90}, {x: 90, y: 10}, {x: 130, y: 5}];
+  assert.equal(connectedPath([]), '');
+  assert.equal(connectedPath(dots.slice(0, 1)), 'M10,90');
+  assert.equal(connectedPath(dots), 'M10,90L90,10L130,5');
+  const point = {x: 50, y: 50, labelWidth: 20, candidates: [{x: 40, y: 42}, {x: 40, y: 10}]};
+  const labels = placeLabels([point], {left: 0, top: 0, right: 140, bottom: 100}, lineObstacles(dots));
+  assert.equal(labels[0].box.y, 10);
+});
+
+test('v6 heatmap uses a distinct perfect score and readable text across the scale', async () => {
+  const { heatColor } = await import('../assets/scripts/charts-v6/heatmap.js');
+  const light = hex => hex.slice(1).match(/../g).reduce((sum, channel, i) => {
+    const v = parseInt(channel, 16) / 255;
+    const linear = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+  let previous = 1;
+  for (let i = 0; i <= 10; i++) {
+    const {fill, ink} = heatColor(i / 10);
+    const bg = light(fill);
+    const fg = light(ink);
+    assert.ok(bg < previous);
+    assert.ok((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) >= 4.5);
+    previous = bg;
+  }
+  assert.notEqual(heatColor(0.999).fill, heatColor(1).fill);
+  assert.equal(heatColor(null), null);
+  assert.equal(heatColor(undefined), null);
+});

@@ -29,8 +29,8 @@ export function mount(root, data, store) {
     const xMin = Math.min(0, ...models.map((m) => Math.floor(m.scores.ib_score * 2) / 2));
     const xMax = 1;
     const x = linear([xMin, xMax], [plot.left + 10, plot.right - 10]);
-    const y = linear([0, yMax], [plot.bottom, plot.top + 20]);
-    const svg = svgCanvas(canvas, width, 306, `Scatter plot of total safety errors across all ${unit} against IdentityBench Score.`);
+    const y = linear([0, yMax], [plot.top + 20, plot.bottom]);
+    const svg = svgCanvas(canvas, width, 306, `Scatter plot of total safety errors across all ${unit} against IdentityBench Score. Fewer errors are higher and better scores are farther right.`);
     yAxis(svg, plot, y, Array.from({length: 5}, (_, index) => step * index), int);
     svg.append(text(plot.left, 12, `Breaches + outages across ${int(scenarios)} ${unit}`, { class: 'chart-axis-title' }));
     const stepX = width < 560 ? 1 : 0.5;

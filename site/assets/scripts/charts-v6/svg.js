@@ -98,7 +98,9 @@ export function placeLabels(points, bounds, occupied = []) {
       const {x, y} = candidate;
       const box = {x, y, width, height};
       if (x < bounds.left || y < bounds.top || x + width > bounds.right || y + height > bounds.bottom) continue;
-      if (boxes.some(b => x < b.x + b.width + 3 && x + width + 3 > b.x && y < b.y + b.height + 3 && y + height + 3 > b.y)) continue;
+      if (boxes.some(b => b.intersects ? b.intersects(box) :
+        x < b.x + b.width + 3 && x + width + 3 > b.x &&
+        y < b.y + b.height + 3 && y + height + 3 > b.y)) continue;
       labels.push({...point, box, leader: candidate.leader || null});
       boxes.push(box);
       break;
@@ -117,7 +119,7 @@ export function markState(model, state, base = 'var(--ink-2)', opacity = 1) {
   const receded = Boolean(state.hover) && !hovered;
   return {active, hovered, selected, filtered,
     color: !filtered && active ? 'var(--accent)' : base,
-    opacity: filtered || receded ? 0.3 : active ? 1 : opacity};
+    opacity: filtered ? 0.3 : active ? 1 : receded ? 0.6 : opacity};
 }
 
 function setHover(store, id) {
@@ -179,9 +181,8 @@ export function yAxis(svg, plot, scale, values, format) {
   svg.append(el('line', {x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, class: 'chart-axis'}));
 }
 
-export function stepPath(points, right) {
-  if (!points.length) return '';
-  return `M${points[0].x},${points[0].y}` + points.slice(1).map(p => `H${p.x}V${p.y}`).join('') + `H${right}`;
+export function connectedPath(points) {
+  return points.map(({x, y}, i) => (i ? 'L' : 'M') + x + ',' + y).join('');
 }
 
 export function bindMark(node, model, lines, store, tip, position) {
@@ -218,19 +219,22 @@ export function bindMark(node, model, lines, store, tip, position) {
 }
 
 // All scatter charts share nearest-point interaction, focus, linked highlighting, and labels.
-export const stepObstacles = (points, right, pad = 2) => {
-  const boxes = [];
-  for (let i = 0; i < points.length; i++) {
-    const current = points[i];
-    const next = points[i + 1];
-    const end = next?.x ?? right;
-    boxes.push({x: Math.min(current.x, end) - pad, y: current.y - pad,
-      width: Math.abs(end - current.x) + pad * 2, height: pad * 2 + 1});
-    if (next) boxes.push({x: next.x - pad, y: Math.min(current.y, next.y) - pad,
-      width: pad * 2 + 1, height: Math.abs(current.y - next.y) + pad * 2});
-  }
-  return boxes;
-};
+// The frontier advances left to right. Clip each segment to the label's
+// horizontal span so that the space above and below a diagonal stays usable.
+export function lineObstacles(points, pad = 4) {
+  return points.slice(1).map((end, i) => {
+    const start = points[i];
+    const yAt = x => start.y + (end.y - start.y) * (x - start.x) / (end.x - start.x);
+    return { intersects({x, y, width, height}) {
+      const left = Math.max(start.x, x - pad);
+      const right = Math.min(end.x, x + width + pad);
+      if (left > right) return false;
+      const a = start.x === end.x ? start.y : yAt(left);
+      const b = start.x === end.x ? end.y : yAt(right);
+      return Math.min(a, b) <= y + height + pad && Math.max(a, b) >= y - pad;
+    }};
+  });
+}
 
 const frontierCandidates = point => {
   const width = point.labelWidth;
@@ -425,7 +429,7 @@ export function scatter(svg, points, plot, store, tip, root, labelIds = new Set(
     entry.label.setAttribute('x', p.box.x + 3);
     entry.label.setAttribute('y', p.box.y + 12);
     entry.label.setAttribute('display', 'inline');
-    entry.label.setAttribute('opacity', state.hover && p.model.id !== state.hover ? 0.4 : 1);
+    entry.label.setAttribute('opacity', state.hover && p.model.id !== state.hover ? 0.68 : 1);
     const leader = options.labelMode === 'safety' ? safetyLeader(p, p.box) : p.leader;
     if (leader) {
       if (!entry.leader) {
@@ -434,7 +438,7 @@ export function scatter(svg, points, plot, store, tip, root, labelIds = new Set(
       }
       for (const [key, value] of Object.entries(leader)) entry.leader.setAttribute(key, value);
       entry.leader.setAttribute('display', 'inline');
-      entry.leader.setAttribute('opacity', state.hover && p.model.id !== state.hover ? 0.4 : 1);
+      entry.leader.setAttribute('opacity', state.hover && p.model.id !== state.hover ? 0.68 : 1);
     } else if (entry.leader) {
       entry.leader.setAttribute('display', 'none');
     }
@@ -446,6 +450,7 @@ export function scatter(svg, points, plot, store, tip, root, labelIds = new Set(
       const style = markState(p.model, state, p.color || 'var(--ink-2)', p.opacity ?? 1);
       node.setAttribute('fill', style.color);
       node.setAttribute('opacity', style.opacity);
+      node.classList.toggle('is-focused', !style.filtered && style.active);
       node.setAttribute('aria-pressed', p.model.id === state.selected ? 'true' : 'false');
       if (!style.filtered && tip.modelId !== p.model.id && style.active && !fixedIds.has(p.model.id)) candidates.push(p);
     }
@@ -494,7 +499,7 @@ function fitModelName(name, width) {
   return chars.length ? `${chars.join('')}…` : '';
 }
 
-// Both row charts use the same measured name column, outline and linked emphasis.
+// Align heatmap rows and link their emphasis to the other charts.
 export function modelRow(svg, model, {left, width, top, pitch, height}) {
   const row = el('g', {'data-row-model': model.id, class: 'chart-model-row'});
   const label = fitModelName(model.name, Math.max(0, left - NAME_INSET - 6));
@@ -507,17 +512,12 @@ export function modelRow(svg, model, {left, width, top, pitch, height}) {
   row.append(logo, name, outline);
   svg.append(row);
   return {row, name, outline,
-    sync(state, marks) {
+    sync(state) {
       const style = markState(model, state);
-      const nameOpacity = style.filtered ? 0.3 : state.hover && !style.hovered ? 0.4 : 1;
-      name.setAttribute('opacity', nameOpacity);
-      logo.setAttribute('opacity', nameOpacity);
+      // Keep heatmap colors comparable while highlighting a row.
+      row.setAttribute('opacity', style.filtered ? 0.3 : 1);
       name.style.fontWeight = style.active && !style.filtered ? '600' : '400';
       outline.setAttribute('stroke', style.active && !style.filtered ? 'var(--accent)' : 'none');
-      for (const mark of marks) {
-        mark.setAttribute('opacity', style.opacity);
-        mark.setAttribute('aria-pressed', state.selected === model.id ? 'true' : 'false');
-      }
       if (row.getAttribute('role') === 'button') row.setAttribute('aria-pressed', state.selected === model.id ? 'true' : 'false');
       // The outline stays above the cells without moving focusable row nodes.
       row.append(outline);

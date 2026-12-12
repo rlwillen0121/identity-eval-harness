@@ -72,6 +72,23 @@
   flex-wrap: wrap;
   row-gap: 8px;
 }
+.heat-scale {
+  display: inline-flex;
+  gap: 2px;
+}
+.heat-scale i {
+  width: 10px;
+  height: 12px;
+  border-radius: 2px;
+}
+.chart-cell-label {
+  font-size: 11px;
+  font-weight: 600;
+}
+.chart-mark.is-focused circle {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
 .analysis-grid {
   row-gap: 34px;
 }
