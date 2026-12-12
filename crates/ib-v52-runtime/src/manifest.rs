@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::control::RunControlV52;
-use crate::integrity::{ReliabilityExtensionV52, RunFingerprintInputsV52, SealDigestsV52};
+use crate::integrity::{
+    PublicDevSlotSelectionBindingV52, ReliabilityExtensionV52, RunFingerprintInputsV52,
+    SealDigestsV52,
+};
 
 /// `manifest.json` schema identifier.
 pub const MANIFEST_SCHEMA_V52: &str = "identitybench-v52-run-v2";
@@ -76,6 +79,9 @@ pub struct RunManifestV52 {
     /// §8.2 validity control; absent for ordinary runs to preserve their manifest bytes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub control: Option<RunControlV52>,
+    /// Public Dev continuation selector and frozen parent-boundary digests; absent ordinarily.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_dev_slot_selection: Option<PublicDevSlotSelectionBindingV52>,
 }
 
 /// The `sampling` member for a requested temperature.

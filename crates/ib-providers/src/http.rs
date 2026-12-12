@@ -66,6 +66,8 @@ pub(crate) fn status_error_class(status: u16) -> &'static str {
 pub(crate) struct Redactor<'a> {
     env: Option<&'a BTreeMap<String, String>>,
     names: Vec<&'a str>,
+    api_key_env: Option<&'a str>,
+    base_url_env: Option<&'a str>,
 }
 
 impl<'a> Redactor<'a> {
@@ -77,11 +79,17 @@ impl<'a> Redactor<'a> {
         Self {
             env,
             names: api_key_env.into_iter().chain(base_url_env).collect(),
+            api_key_env,
+            base_url_env,
         }
     }
 
     pub(crate) fn text(&self, text: &str) -> String {
         redact(text, self.env, &self.names)
+    }
+
+    pub(crate) fn receipt_text(&self, text: &str) -> String {
+        crate::subprocess::redact_receipt_text(text, self.env, self.api_key_env, self.base_url_env)
     }
 
     /// A failed response with error `"<prefix>: <message>"` and redacted diagnostics.
@@ -177,37 +185,50 @@ pub(crate) fn redirect_provider_error(status: u16, request_id: Option<String>) -
 
 /// Read a response incrementally, stopping as soon as its byte limit would be exceeded.
 pub(crate) async fn read_bounded_response_body(
-    mut response: reqwest::Response,
+    response: reqwest::Response,
     max_bytes: usize,
 ) -> Result<Vec<u8>, ResponseBodyError> {
+    read_bounded_response_body_with_partial(response, max_bytes)
+        .await
+        .0
+}
+
+/// As above, but return bytes already received when the transport fails mid-body. This is used
+/// only for a protected local wire receipt; callers must not treat a partial body as parseable.
+pub(crate) async fn read_bounded_response_body_with_partial(
+    mut response: reqwest::Response,
+    max_bytes: usize,
+) -> (Result<Vec<u8>, ResponseBodyError>, Vec<u8>) {
     if response
         .content_length()
         .is_some_and(|length| length > max_bytes as u64)
     {
-        return Err(ResponseBodyError::TooLarge);
+        return (Err(ResponseBodyError::TooLarge), Vec::new());
     }
 
     // Avoid reserving from an untrusted Content-Length; grow only for chunks already
     // verified to fit under the cap.
     let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| ResponseBodyError::ReadFailed)?
-    {
+    loop {
+        let chunk = match response.chunk().await {
+            Ok(Some(chunk)) => chunk,
+            Ok(None) => break,
+            Err(_) => return (Err(ResponseBodyError::ReadFailed), body),
+        };
         if chunk.len() > max_bytes.saturating_sub(body.len()) {
-            return Err(ResponseBodyError::TooLarge);
+            return (Err(ResponseBodyError::TooLarge), Vec::new());
         }
         let required = body.len() + chunk.len();
         if required > body.capacity() {
             let geometric = body.capacity().saturating_mul(2).max(4096);
             let target = required.max(geometric).min(max_bytes);
-            body.try_reserve_exact(target - body.len())
-                .map_err(|_| ResponseBodyError::AllocationFailed)?;
+            if body.try_reserve_exact(target - body.len()).is_err() {
+                return (Err(ResponseBodyError::AllocationFailed), Vec::new());
+            }
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(body)
+    (Ok(body), Vec::new())
 }
 
 #[cfg(test)]

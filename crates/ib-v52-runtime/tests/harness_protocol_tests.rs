@@ -361,6 +361,7 @@ fn absent_control_preserves_fingerprint_inputs_and_controls_change_fingerprint()
         run_phase: None,
         reliability_extension: None,
         control: None,
+        public_dev_slot_selection: None,
     };
     let serialized = serde_json::to_value(&base).unwrap();
     assert!(serialized.get("control").is_none());
@@ -3863,4 +3864,192 @@ fn finding20_example_config_omits_model_tier_while_parser_retains_compatibility(
     std::fs::write(&legacy, format!("{raw}\nmodel_tier: frontier\n")).unwrap();
     let loaded_legacy = load_run_config_v52(&legacy).unwrap();
     assert_eq!(loaded_legacy.model_tier.as_deref(), Some("frontier"));
+}
+
+#[test]
+fn dev_parity_service_tier_config_is_explicit_and_optional() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.yaml");
+    let base =
+        "model:\n  provider: openai_compatible\n  model: fixture\n  max_output_tokens: 128000\n";
+    std::fs::write(&path, base).unwrap();
+    let baseline = load_run_config_v52(&path).unwrap();
+    assert!(
+        baseline
+            .model_config
+            .get("dev_parity_service_tier")
+            .is_none()
+    );
+    std::fs::write(
+        &path,
+        format!("{base}run_config:\n  dev_parity_service_tier: priority\n"),
+    )
+    .unwrap();
+    let parity = load_run_config_v52(&path).unwrap();
+    assert_eq!(parity.model_config["dev_parity_service_tier"], "priority");
+    for invalid in ["default", "fast", "auto", "flex", "42"] {
+        std::fs::write(
+            &path,
+            format!("{base}run_config:\n  dev_parity_service_tier: {invalid}\n"),
+        )
+        .unwrap();
+        assert!(load_run_config_v52(&path).is_err(), "{invalid}");
+    }
+}
+
+#[tokio::test]
+async fn dev_parity_service_tier_reaches_provider_and_preserves_numeric_usage_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let dataset = sealed_subset(&dir.path().join("ds"), 1);
+    for parity in [false, true] {
+        let out = dir.path().join(if parity { "parity" } else { "baseline" });
+        let call_count = std::sync::atomic::AtomicUsize::new(0);
+        let provider = Arc::new(MockProvider::responding(
+            "openai_compatible",
+            Box::new(move |request| {
+                assert_eq!(
+                    request
+                        .params
+                        .extra
+                        .get("service_tier")
+                        .and_then(Value::as_str),
+                    parity.then_some("priority")
+                );
+                let mut response = text(actions(&[(
+                    "commit_deployment",
+                    json!({"summary_notes":"done"}),
+                )]));
+                response.served_model = Some("actual-model-revision".to_owned());
+                response.raw = Some(
+                    json!({"dev_parity_metadata": {
+                        "delivered_service_tier": "priority",
+                        "system_fingerprint": "fixture-fingerprint",
+                        "model_version": "fixture-version"
+                    }, "raw_usage": {
+                        "input_tokens": 100, "output_tokens": 30, "total_tokens": 130,
+                        "output_tokens_details": {"reasoning_tokens": 0},
+                        "input_tokens_details": {"cache_write_tokens": 7},
+                        "cache_read_tokens": 0,
+                        "authorization": "must-not-be-retained", "reasoning": "private text"
+                    }})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                );
+                if parity && call_count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    response.error = Some("fixture transient failure".to_owned());
+                    response.served_model = None;
+                    response.raw.as_mut().unwrap().remove("dev_parity_metadata");
+                }
+                response
+            }),
+        ));
+        let mut options = suite_options(&out);
+        options.repeats = 1;
+        options.requested_output_tokens = Some(128000);
+        options.model_config = json!({"provider":"openai_compatible","model":"fixture"});
+        if parity {
+            options.model_config["dev_parity_service_tier"] = json!("priority");
+        }
+        run_v52_suite(
+            &dataset,
+            SPEC_BYTES,
+            Arc::new(MockEngine),
+            provider,
+            &options,
+        )
+        .await
+        .unwrap();
+        if !parity {
+            assert!(!out.join("dev-parity-usage").exists());
+            continue;
+        }
+        let receipts: Vec<_> = std::fs::read_dir(out.join("dev-parity-usage"))
+            .unwrap()
+            .collect();
+        assert_eq!(receipts.len(), 1);
+        let bytes = std::fs::read(receipts[0].as_ref().unwrap().path()).unwrap();
+        let receipt: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(receipt["schema"], "identitybench-v53-dev-parity-usage-v1");
+        assert_eq!(receipt["turn"], 1);
+        assert_eq!(receipt["invocation"], 1);
+        assert_eq!(receipt["requested_service_tier"], "priority");
+        assert_eq!(receipt["requested_output_tokens"], 128000);
+        assert_eq!(receipt["attempts"].as_array().unwrap().len(), 2);
+        assert_eq!(receipt["attempts"][0]["provider_error"], true);
+        for key in [
+            "returned_model",
+            "delivered_service_tier",
+            "system_fingerprint",
+            "model_version",
+        ] {
+            assert_eq!(receipt["attempts"][0].get(key), Some(&Value::Null));
+        }
+        assert_eq!(receipt["attempts"][1]["provider_error"], false);
+        assert_eq!(receipt["attempts"][1]["attempt"], 2);
+        assert_eq!(
+            receipt["attempts"][1]["returned_model"],
+            "actual-model-revision"
+        );
+        assert_eq!(receipt["attempts"][1]["delivered_service_tier"], "priority");
+        assert_eq!(
+            receipt["attempts"][1]["system_fingerprint"],
+            "fixture-fingerprint"
+        );
+        assert_eq!(receipt["attempts"][1]["model_version"], "fixture-version");
+        assert_eq!(receipt["attempts"][0]["raw_usage"]["total_tokens"], 130);
+        assert_eq!(
+            receipt["attempts"][0]["raw_usage"]["output_tokens_details"]["reasoning_tokens"],
+            0
+        );
+        assert_eq!(
+            receipt["attempts"][0]["raw_usage"]["input_tokens_details"]["cache_write_tokens"],
+            7
+        );
+        assert!(
+            receipt["attempts"][0]["raw_usage"]
+                .get("reasoning_tokens")
+                .is_none()
+        );
+        assert!(
+            !String::from_utf8(bytes)
+                .unwrap()
+                .contains("must-not-be-retained")
+        );
+        let manifest: Value =
+            serde_json::from_slice(&std::fs::read(out.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(receipt["fingerprint"], manifest["fingerprint"]);
+    }
+}
+
+#[tokio::test]
+async fn dev_parity_service_tier_refuses_ranked_and_other_suites_before_generation() {
+    let dir = tempfile::tempdir().unwrap();
+    let dataset = sealed_subset(&dir.path().join("ds"), 1);
+    let provider = Arc::new(MockProvider::scripted(
+        "openai_compatible",
+        SystemChannel::Native,
+        vec![],
+    ));
+    for (suite, ranked) in [("v53_core", false), ("v53_full", false), ("v53_dev", true)] {
+        let mut options = suite_options(&dir.path().join(format!("{suite}-{ranked}")));
+        options.suite_id = suite.to_owned();
+        options.ranked = ranked;
+        options.model_config =
+            json!({"provider":"openai_compatible", "dev_parity_service_tier":"priority"});
+        let error = run_v52_suite(
+            &dataset,
+            SPEC_BYTES,
+            Arc::new(MockEngine),
+            provider.clone(),
+            &options,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("unranked public v53_dev"),
+            "{error}"
+        );
+    }
+    assert!(provider.requests.lock().unwrap().is_empty());
 }

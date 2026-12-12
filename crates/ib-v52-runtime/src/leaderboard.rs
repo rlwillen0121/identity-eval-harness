@@ -2403,6 +2403,7 @@ pub(crate) fn make_synthetic_core_run(dir: &Path, model_id: &str) -> SyntheticCo
         run_phase: None,
         reliability_extension: None,
         control: None,
+        public_dev_slot_selection: None,
     };
     let fp = inputs.fingerprint();
 

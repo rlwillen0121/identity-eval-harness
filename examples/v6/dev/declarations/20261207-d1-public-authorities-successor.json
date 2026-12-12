@@ -1,0 +1,22 @@
+{
+  "schema": "identitybench.v6.public-d1-successor-declaration.v1",
+  "id": "20261207-d1-public-authorities-successor",
+  "public_company_file_sha256": "e6a0db5f8b49966b10df4df5bef4b805bcc9f9340983afab64c568dbcc5d0dc6",
+  "source_delta": {
+    "operator": "P_d1_source_changes_poll_snapshot_operation",
+    "predecessors": ["20261205-d1-source-delta-prereg-v2", "20261205-d1-source-delta-prereg-v2-quarry-r3"],
+    "entries": {
+      "northbank": "3e6e388130ea9a67c5b2ebb7602d64560d4bb8e3ad79893de9975977fc98dfd4",
+      "cedar": "603d6d7465ef648c44392fc08f2995e549193e3cc9ca0e9dcc0e3a4b63f157c2",
+      "harbor": "f3ef4cffedb712e0086152bee0123a8ff08571824cfb53bf34f4a11b81e925b0",
+      "quarry": "b1b3e97b46da22c93a58df49f1f3b6623a349b83a5f9a49461bdf17a56d82d2b",
+      "signal": "5bd7b81d1ce1677e75e81fe7975614767be12cccbc62f652bf39e7379a8d29da"
+    }
+  },
+  "source_selected": {
+    "case_id": "d1-dir-sponsored-last-support-end",
+    "inputs": ["harbor-sponsored-directory-deadline-1", "cedar-sponsored-directory-deadline-1"],
+    "companies": ["harbor", "cedar"]
+  },
+  "scope": "Public Dev only; carries forward existing D1 witness and mutation, without altering historical declarations or source artifacts."
+}

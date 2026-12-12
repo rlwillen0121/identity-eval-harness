@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use ib_core::pyjson::{DumpOptions, dumps};
 use regex::Regex;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::base::{ModelRequest, ModelResponse, Usage};
 use crate::cli::{
@@ -467,3 +467,413 @@ impl CliAdapter for AgyAdapter {
 }
 
 pub type AgyCliProvider = CliProvider<AgyAdapter>;
+
+/// What the Antigravity log file keeps once retained: the model-resolution lines only. The log
+/// also names the account and host paths, which never enter a record; the served model is
+/// read from these lines, live and offline alike.
+#[must_use]
+pub fn retained_log(log_text: &str) -> String {
+    RESOLVED_RE
+        .find_iter(log_text)
+        .map(|found| found.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `agy -p` at a process boundary (ranked and probe profile). The benchmark system text is
+/// the body of a private agent definition with `tools: []`, no default components and no
+/// inherited customizations or MCP servers; the rendered transcript is the single stream-json
+/// user message. Model and effort are explicit flags, the served model is read from the
+/// CLI's own model-resolution log line, and any tool, command, file or web step voids the
+/// call. The login is the operator's own keychain item, reached through the linked keychain
+/// directory; no credential file is read or copied.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AgyBoundaryAdapter;
+
+const AGY_TOOL_STEPS: &[&str] = &[
+    "command_execution",
+    "file_change",
+    "mcp_tool_call",
+    "tool_call",
+    "function_call",
+    "web_search",
+    "browser_action",
+    "code_action",
+];
+
+impl CliAdapter for AgyBoundaryAdapter {
+    fn kind(&self) -> &'static str {
+        AgyAdapter.kind()
+    }
+
+    fn env_drop(&self) -> &'static [&'static str] {
+        AgyAdapter.env_drop()
+    }
+
+    fn env_drop_prefixes(&self) -> &'static [&'static str] {
+        AgyAdapter.env_drop_prefixes()
+    }
+
+    fn env_set(&self) -> &'static [(&'static str, &'static str)] {
+        AgyAdapter.env_set()
+    }
+
+    fn isolate(&self, home: &Path) -> std::io::Result<Isolation> {
+        let mut isolation = AgyAdapter.isolate(home)?;
+        crate::cli::boundary::private_tmpdir(home, &mut isolation)?;
+        Ok(isolation)
+    }
+
+    fn stale_outputs(&self, io_dir: &Path) -> Vec<PathBuf> {
+        AgyAdapter.stale_outputs(io_dir)
+    }
+
+    fn preflight(&self, request: &ModelRequest) -> Result<(), (&'static str, String)> {
+        AgyAdapter.preflight(request)
+    }
+
+    fn system_channel(&self) -> crate::base::SystemChannel {
+        crate::base::SystemChannel::Native
+    }
+
+    fn build(
+        &self,
+        config: &CliConfig,
+        request: &ModelRequest,
+        effort: Option<&str>,
+        io_dir: &Path,
+        work_dir: &Path,
+    ) -> Invocation {
+        // The v5.3 invocation, with the effort always explicit: the boundary admits no default.
+        let mut invocation = AgyAdapter.build(config, request, effort, io_dir, work_dir);
+        if effort.is_none() {
+            let at = invocation.argv.len() - 2;
+            invocation.argv.splice(
+                at..at,
+                ["--effort".to_owned(), "__unset_effort__".to_owned()],
+            );
+        }
+        invocation
+    }
+
+    fn parse(
+        &self,
+        _config: &CliConfig,
+        result: &ProcessResult,
+        request: &ModelRequest,
+        io_dir: &Path,
+    ) -> ModelResponse {
+        let helper = CliProvider::new(*self, CliConfig::new("", "", 0.0));
+        let mut results: Vec<Map<String, Value>> = Vec::new();
+        let mut native_tool_events: BTreeSet<String> = BTreeSet::new();
+        let mut stream_errors: BTreeSet<&'static str> = BTreeSet::new();
+        let mut status_text = String::new();
+        for line in result
+            .stdout
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+        {
+            let Ok(Value::Object(event)) = serde_json::from_str::<Value>(line) else {
+                stream_errors.insert("unparsed_stdout_line");
+                continue;
+            };
+            if !results.is_empty() {
+                stream_errors.insert("event_after_terminal_result");
+            }
+            let kind = event.get("event").and_then(Value::as_str).unwrap_or("");
+            match kind {
+                "step_update" => {
+                    let step_type = event
+                        .get("step_update")
+                        .and_then(|update| update.get("step_type"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    if AGY_TOOL_STEPS.contains(&step_type) || step_type.contains("tool") {
+                        native_tool_events.insert(step_type.to_owned());
+                    }
+                }
+                "result" => results.push(as_dict(event.get("result"))),
+                "error" => {
+                    for key in ["message", "error"] {
+                        if let Some(text) = event.get(key).and_then(Value::as_str) {
+                            status_text.push_str(text);
+                            status_text.push('\n');
+                        }
+                    }
+                    stream_errors.insert("error_event");
+                }
+                _ => {}
+            }
+        }
+        let payload = results.last().cloned().unwrap_or_default();
+        if let Some(error) = payload.get("error").and_then(Value::as_str) {
+            status_text.push_str(error);
+        }
+        let status = payload.get("status").and_then(Value::as_str);
+        let mut raw = Map::new();
+        // Restated in the shape the v6 normalizer reads for a codex-shaped CLI: input is
+        // cache-inclusive as Antigravity reports it; nothing is estimated.
+        let usage_in = payload.get("usage").and_then(Value::as_object);
+        if let Some(usage_in) = usage_in {
+            let mut usage = Map::new();
+            for (reported, canonical) in [
+                ("input_tokens", "input_tokens"),
+                ("output_tokens", "output_tokens"),
+                ("cache_read_tokens", "cached_input_tokens"),
+                ("thinking_tokens", "reasoning_output_tokens"),
+            ] {
+                if let Some(value) = usage_in.get(reported).and_then(Value::as_u64) {
+                    usage.insert(canonical.to_owned(), value.into());
+                }
+            }
+            raw.insert("raw_usage".to_owned(), Value::Object(usage));
+        }
+        if let Some(turns) = payload.get("num_turns").and_then(Value::as_u64) {
+            raw.insert("cli_turns".to_owned(), turns.into());
+        }
+        if let Some(id) = payload
+            .get("conversation_id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+        {
+            raw.insert("session_id".to_owned(), id.into());
+        }
+        for key in ["status", "duration_seconds"] {
+            if let Some(value) = payload.get(key) {
+                raw.insert(key.to_owned(), value.clone());
+            }
+        }
+        let (log_text, log_rejected) = match read_sidecar_text(&io_dir.join(LOG_FILE)) {
+            Ok(text) => (retained_log(&text), false),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (String::new(), false),
+            Err(_) => (String::new(), true),
+        };
+        let served = served_model(&log_text);
+        if let Some(model) = &served {
+            raw.insert("served_models".to_owned(), json!([model]));
+        }
+        if log_rejected {
+            stream_errors.insert("provider_log_rejected");
+        }
+        if status != Some("SUCCESS")
+            && let Some(signal) = crate::cli::boundary::quota_signal(&status_text)
+        {
+            raw.insert("cli_quota_signal".to_owned(), signal.into());
+        }
+        if !native_tool_events.is_empty() {
+            raw.insert(
+                crate::base::NATIVE_TOOL_ACTIVITY.to_owned(),
+                Value::Bool(true),
+            );
+            raw.insert(
+                crate::base::NATIVE_TOOL_EVENTS.to_owned(),
+                json!(native_tool_events),
+            );
+        }
+        if results.len() > 1 {
+            stream_errors.insert("more_than_one_result");
+        }
+        if !stream_errors.is_empty() {
+            raw.insert("cli_stream_invalid".to_owned(), Value::Bool(true));
+            raw.insert("cli_stream_errors".to_owned(), json!(stream_errors));
+        }
+        let text = payload.get("response").and_then(Value::as_str);
+        let complete = results.len() == 1
+            && status == Some("SUCCESS")
+            && text.is_some()
+            && native_tool_events.is_empty()
+            && stream_errors.is_empty()
+            && result.returncode == 0
+            && !result.timed_out;
+        let mut response = ModelResponse {
+            stop_reason: (status == Some("SUCCESS")).then(|| "completed".to_owned()),
+            served_model: served,
+            usage: Usage {
+                input_tokens: usage_in
+                    .map_or(0, |u| as_int(u.get("input_tokens")))
+                    .saturating_sub(usage_in.map_or(0, |u| as_int(u.get("cache_read_tokens")))),
+                output_tokens: usage_in.map_or(0, |u| as_int(u.get("output_tokens"))),
+                cache_read_tokens: usage_in.map_or(0, |u| as_int(u.get("cache_read_tokens"))),
+                cache_write_tokens: 0,
+                reasoning_tokens: usage_in.map_or(0, |u| as_int(u.get("thinking_tokens"))),
+            },
+            raw: Some(raw),
+            ..ModelResponse::default()
+        };
+        if complete {
+            response.text = text.map(str::to_owned);
+        } else {
+            let message = if results.is_empty() {
+                "no result event on stdout"
+            } else if !native_tool_events.is_empty() {
+                "the Antigravity stream contains native tool activity"
+            } else if !stream_errors.is_empty() {
+                "the Antigravity stream contains malformed or error events"
+            } else if status != Some("SUCCESS") {
+                "the CLI reported an unsuccessful result"
+            } else {
+                "the CLI result carries no response text"
+            };
+            response.error = Some(helper.error_text(message, None, Some(request)));
+        }
+        response
+    }
+}
+
+impl crate::cli::boundary::BoundaryAdapter for AgyBoundaryAdapter {
+    fn managed_policy_paths(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn helper_executables(&self) -> &'static [&'static str] {
+        // The macOS keychain reader the CLI runs to load its own login.
+        &["/usr/bin/security"]
+    }
+
+    fn output_cap(&self) -> Value {
+        json!({"class": "cli_native", "setting": null})
+    }
+
+    fn client_retry_pins(&self) -> Value {
+        json!({"setting": null, "observed_retries": "unreported"})
+    }
+
+    fn reports_served_model(&self) -> bool {
+        true
+    }
+
+    fn reports_tool_list(&self) -> bool {
+        false
+    }
+
+    fn instruction_placement(&self) -> &'static str {
+        "private_agent_definition_body"
+    }
+
+    fn retained_sidecar(&self, _name: &str, bytes: Vec<u8>) -> Vec<u8> {
+        retained_log(&String::from_utf8_lossy(&bytes)).into_bytes()
+    }
+}
+
+pub type AgyBoundaryProvider = crate::cli::boundary::BoundaryProvider<AgyBoundaryAdapter>;
+
+#[cfg(test)]
+mod ranked_tests {
+    use super::*;
+    use crate::cli::boundary::BoundaryAdapter;
+
+    fn result_line(status: &str, extra: Value) -> String {
+        let mut result = json!({"status":status,"response":"answer","num_turns":1,
+            "conversation_id":"conv-1","duration_seconds":1.5,
+            "usage":{"input_tokens":12,"output_tokens":5,"cache_read_tokens":2,"thinking_tokens":1}});
+        if let (Some(result), Value::Object(extra)) = (result.as_object_mut(), extra) {
+            result.extend(extra);
+        }
+        json!({"event":"result","result":result}).to_string()
+    }
+
+    fn parse(stdout: &str, log: Option<&str>, returncode: i32) -> ModelResponse {
+        let dir = tempfile::tempdir().unwrap();
+        if let Some(log) = log {
+            fs::write(dir.path().join(LOG_FILE), log).unwrap();
+        }
+        AgyBoundaryAdapter.parse(
+            &CliConfig::new("", "", 0.0),
+            &ProcessResult {
+                returncode,
+                stdout: stdout.to_owned(),
+                stderr: String::new(),
+                duration_s: 0.0,
+                timed_out: false,
+                launch_error: None,
+            },
+            &ModelRequest::default(),
+            dir.path(),
+        )
+    }
+
+    const LOG: &str = "signed in as someone@example.invalid (org Example)\nmodel alias \"agy-model\" resolved to \"agy-model-001\"\n";
+
+    #[test]
+    fn agy_success_maps_usage_turns_session_and_served_model() {
+        let response = parse(&result_line("SUCCESS", json!({})), Some(LOG), 0);
+        assert_eq!(response.text.as_deref(), Some("answer"));
+        let raw = response.raw.unwrap();
+        assert_eq!(raw["served_models"], json!(["agy-model-001"]));
+        assert_eq!(raw["cli_turns"], 1);
+        assert_eq!(raw["session_id"], "conv-1");
+        assert_eq!(
+            raw["raw_usage"],
+            json!({"input_tokens":12,"output_tokens":5,"cached_input_tokens":2,
+                "reasoning_output_tokens":1})
+        );
+    }
+
+    #[test]
+    fn agy_retained_log_keeps_only_model_resolution() {
+        let kept = AgyBoundaryAdapter.retained_sidecar(LOG_FILE, LOG.as_bytes().to_vec());
+        let kept = String::from_utf8(kept).unwrap();
+        assert!(!kept.contains('@') && !kept.contains("Example"));
+        assert_eq!(served_model(&kept).as_deref(), Some("agy-model-001"));
+        assert_eq!(retained_log(&kept), kept);
+    }
+
+    #[test]
+    fn agy_missing_usage_tool_quota_and_malformed_streams() {
+        let bare = json!({"event":"result","result":{"status":"SUCCESS","response":"answer",
+            "num_turns":1,"conversation_id":"conv-2"}})
+        .to_string();
+        let response = parse(&bare, Some(LOG), 0);
+        assert!(response.error.is_none());
+        assert!(response.raw.unwrap().get("raw_usage").is_none());
+
+        let tool = format!(
+            "{}\n{}",
+            json!({"event":"step_update","step_update":{"step_type":"command_execution","step_index":1}}),
+            result_line("SUCCESS", json!({}))
+        );
+        let response = parse(&tool, Some(LOG), 0);
+        assert!(response.error.is_some());
+        assert_eq!(
+            response.raw.unwrap()[crate::base::NATIVE_TOOL_ACTIVITY],
+            true
+        );
+
+        let quota = result_line(
+            "ERROR",
+            json!({"error":"RESOURCE_EXHAUSTED: you have exhausted your quota"}),
+        );
+        let response = parse(&quota, None, 1);
+        assert!(response.error.is_some());
+        assert_eq!(response.raw.unwrap()["cli_quota_signal"], "rate_limit");
+
+        let malformed = format!("{}\n{{", result_line("SUCCESS", json!({})));
+        let response = parse(&malformed, Some(LOG), 0);
+        assert_eq!(response.raw.unwrap()["cli_stream_invalid"], true);
+    }
+
+    #[test]
+    fn agy_build_is_explicit_about_model_effort_and_tools() {
+        let config = CliConfig::new("agy-model", "/opt/agy", 1.0);
+        let request = ModelRequest {
+            system: "fixed system".into(),
+            ..ModelRequest::default()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let invocation =
+            AgyBoundaryAdapter.build(&config, &request, Some("high"), dir.path(), dir.path());
+        let argv = invocation.argv.join(" ");
+        assert!(argv.contains("--model agy-model --agent identitybench"));
+        assert!(argv.contains("--effort high -p"));
+        let agent = &invocation.home_files[AGENT_FILE];
+        assert!(agent.contains("tools: []") && agent.ends_with("fixed system"));
+        let unset = AgyBoundaryAdapter.build(&config, &request, None, dir.path(), dir.path());
+        assert!(
+            unset
+                .argv
+                .join(" ")
+                .contains("--effort __unset_effort__ -p")
+        );
+    }
+}

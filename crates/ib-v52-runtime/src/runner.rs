@@ -32,7 +32,7 @@ use crate::config::{LoadedV52Dataset, PricingRatesV52};
 use crate::control::RunControlV52;
 use crate::fsutil::{atomic_write_at, write_pretty_json_at};
 use crate::integrity::{
-    DIAGNOSTIC_K3_PHASE_V52, RELIABILITY_EXTENSION_PHASE_V52,
+    DIAGNOSTIC_K3_PHASE_V52, PublicDevSlotSelectionV52, RELIABILITY_EXTENSION_PHASE_V52,
     RELIABILITY_EXTENSION_REPEAT_INDICES_V52, ReliabilityExtensionV52, RunDirLockV52,
     RunFingerprintInputsV52, SealDigestsV52, SlotIdV52, round_stratified_order,
     round_stratified_order_for_indices, utc_timestamp_now, validate_episode_id, verify_v52_seal,
@@ -136,6 +136,8 @@ pub struct RunV52SuiteOptions {
     pub reliability_base_dir: Option<PathBuf>,
     /// Explicit non-ranked diagnostic selector. Currently only `diagnostic_k3` is supported.
     pub run_phase: Option<String>,
+    /// Operator-supplied, boundary-linked slot selector for a public v53_dev route continuation.
+    pub public_dev_slot_selection: Option<PublicDevSlotSelectionV52>,
 }
 
 impl Default for RunV52SuiteOptions {
@@ -166,6 +168,7 @@ impl Default for RunV52SuiteOptions {
             control: None,
             reliability_base_dir: None,
             run_phase: None,
+            public_dev_slot_selection: None,
         }
     }
 }
@@ -392,11 +395,59 @@ fn response_is_refusal(response: &ModelResponse) -> bool {
         )
 }
 
+/// Retain only explicitly reported numeric token counters; never provider prose or secrets.
+fn dev_parity_token_counters(value: &Value) -> Value {
+    let mut counters = serde_json::Map::new();
+    if let Some(object) = value.as_object() {
+        for (key, value) in object {
+            if matches!(
+                key.as_str(),
+                "input_tokens"
+                    | "output_tokens"
+                    | "total_tokens"
+                    | "prompt_tokens"
+                    | "completion_tokens"
+                    | "cached_tokens"
+                    | "reasoning_tokens"
+                    | "thinking_tokens"
+                    | "cache_read_input_tokens"
+                    | "cache_creation_input_tokens"
+                    | "cache_read_tokens"
+                    | "cache_write_tokens"
+            ) && (value.as_u64().is_some() || value.is_null())
+            {
+                counters.insert(key.clone(), value.clone());
+            } else if matches!(
+                key.as_str(),
+                "input_tokens_details"
+                    | "output_tokens_details"
+                    | "prompt_tokens_details"
+                    | "completion_tokens_details"
+                    | "cache_creation"
+            ) && value.is_object()
+            {
+                counters.insert(key.clone(), dev_parity_token_counters(value));
+            }
+        }
+    }
+    Value::Object(counters)
+}
+
 pub(crate) async fn generate_with_retries(
     provider: &dyn Provider,
     request: &ModelRequest,
     options: &RunV52EpisodeOptions,
     usage: &mut TurnUsageV52,
+) -> (GenerationOutcome, u32, u64) {
+    generate_with_retries_recording(provider, request, options, usage, None).await
+}
+
+async fn generate_with_retries_recording(
+    provider: &dyn Provider,
+    request: &ModelRequest,
+    options: &RunV52EpisodeOptions,
+    usage: &mut TurnUsageV52,
+    mut evidence: Option<&mut Vec<Value>>,
 ) -> (GenerationOutcome, u32, u64) {
     let mut last_error = String::new();
     let mut attempts = 0_u32;
@@ -427,6 +478,31 @@ pub(crate) async fn generate_with_retries(
         } else {
             u64::try_from(call_start.elapsed().as_millis()).unwrap_or(u64::MAX)
         };
+        if let Some(evidence) = evidence.as_mut() {
+            let raw_usage = response.raw.as_ref().and_then(|raw| raw.get("raw_usage"));
+            evidence.push(json!({
+                "attempt": attempts,
+                "raw_usage": raw_usage.map(dev_parity_token_counters),
+                "normalized_usage": response.usage,
+                "returned_model": response.served_model.as_deref().or_else(|| response.raw.as_ref()
+                    .and_then(|raw| raw.get("dev_parity_metadata"))
+                    .and_then(|metadata| metadata.get("returned_model"))
+                    .and_then(Value::as_str)),
+                "delivered_service_tier": response.raw.as_ref()
+                    .and_then(|raw| raw.get("dev_parity_metadata"))
+                    .and_then(|metadata| metadata.get("delivered_service_tier"))
+                    .and_then(Value::as_str),
+                "system_fingerprint": response.raw.as_ref()
+                    .and_then(|raw| raw.get("dev_parity_metadata"))
+                    .and_then(|metadata| metadata.get("system_fingerprint"))
+                    .and_then(Value::as_str),
+                "model_version": response.raw.as_ref()
+                    .and_then(|raw| raw.get("dev_parity_metadata"))
+                    .and_then(|metadata| metadata.get("model_version"))
+                    .and_then(Value::as_str),
+                "provider_error": response.error.is_some(),
+            }));
+        }
         usage.add(&TurnUsageV52 {
             input_tokens: response.usage.input_tokens,
             cache_read_tokens: response.usage.cache_read_tokens,
@@ -562,6 +638,7 @@ struct SlotContext<'a> {
     /// The episode's Turn-1 message ([`render_v52_episode_opening`]), rendered once per episode.
     opening: &'a str,
     sink: Option<&'a RunDirSink>,
+    dev_parity_service_tier: Option<&'a str>,
 }
 
 impl SlotContext<'_> {
@@ -857,7 +934,7 @@ async fn drive_slot(
         }
         checkpoint.max_request_bytes = checkpoint.max_request_bytes.max(canonical.request_bytes);
 
-        let request = single_message_request(
+        let mut request = single_message_request(
             &system_prompt,
             canonical.transcript,
             format!("{}_r{}_t{turn}", episode.episode_id, options.repeat_index),
@@ -865,9 +942,48 @@ async fn drive_slot(
             options.temperature,
             &options.effort,
         );
+        if let Some(tier) = ctx.dev_parity_service_tier {
+            request
+                .params
+                .extra
+                .insert("service_tier".to_owned(), Value::String(tier.to_owned()));
+            request
+                .params
+                .extra
+                .insert("dev_parity_metadata".to_owned(), Value::Bool(true));
+        }
         let mut turn_usage = TurnUsageV52::default();
-        let (outcome, attempts, latency_ms) =
-            generate_with_retries(ctx.provider, &request, options, &mut turn_usage).await;
+        let mut evidence = ctx.dev_parity_service_tier.map(|_| Vec::new());
+        let (outcome, attempts, latency_ms) = generate_with_retries_recording(
+            ctx.provider,
+            &request,
+            options,
+            &mut turn_usage,
+            evidence.as_mut(),
+        )
+        .await;
+        if let (Some(evidence), Some(sink)) = (evidence, ctx.sink) {
+            write_pretty_json_at(
+                sink.run_lock.root(),
+                &Path::new("dev-parity-usage").join(format!(
+                    "{}_i{}_t{turn}.json",
+                    sink.slot.stem(),
+                    checkpoint.invocations,
+                )),
+                &json!({
+                    "schema": "identitybench-v53-dev-parity-usage-v1",
+                    "fingerprint": checkpoint.fingerprint,
+                    "episode_id": episode.episode_id,
+                    "repeat_index": options.repeat_index,
+                    "turn": turn,
+                    "invocation": checkpoint.invocations,
+                    "request_sha256": sha256_hex(&serde_json::to_vec(&request)?),
+                    "requested_output_tokens": request.params.max_output_tokens,
+                    "requested_service_tier": ctx.dev_parity_service_tier,
+                    "attempts": evidence,
+                }),
+            )?;
+        }
         checkpoint.usage.add(&turn_usage);
         checkpoint.provider_retries = checkpoint
             .provider_retries
@@ -1125,6 +1241,7 @@ pub async fn run_v52_episode(
         control: None,
         opening: &opening,
         sink: None,
+        dev_parity_service_tier: None,
     };
     let checkpoint = SlotCheckpointV52::fresh(episode, options.repeat_index, "");
     Ok(drive_slot(&ctx, checkpoint).await?.0)
@@ -1150,6 +1267,7 @@ pub async fn run_v52_episode_from_checkpoint(
         control: None,
         opening: &opening,
         sink: None,
+        dev_parity_service_tier: None,
     };
     let checkpoint =
         checkpoint.unwrap_or_else(|| SlotCheckpointV52::fresh(episode, options.repeat_index, ""));
@@ -1547,6 +1665,88 @@ fn artifact_exists_dir(root: &File, relative: &Path) -> Result<bool> {
     }
 }
 
+fn validate_public_dev_slot_selection(
+    dataset: &LoadedV52Dataset,
+    seal: &SealDigestsV52,
+    options: &RunV52SuiteOptions,
+) -> Result<()> {
+    let Some(selection) = &options.public_dev_slot_selection else {
+        return Ok(());
+    };
+    if options.suite_id != "v53_dev"
+        || seal.suite_id != "v53_dev"
+        || options.ranked
+        || options.control.is_some()
+        || options.reliability_base_dir.is_some()
+        || options.run_phase.is_some()
+        || dataset.episodes.len() != 12
+        || dataset
+            .episodes
+            .iter()
+            .any(|episode| episode.suite_id != "v53_dev")
+    {
+        bail!("public Dev slot selection is restricted to an unranked full v53_dev run");
+    }
+    if !matches!(
+        selection.cohort_id.as_str(),
+        "gemini_frontier" | "sonnet_midtier" | "opus_frontier"
+    ) {
+        bail!("public Dev slot selection has an unsupported cohort key");
+    }
+    if options.model_config.get("model").and_then(Value::as_str)
+        != Some(selection.provider_model_alias.as_str())
+    {
+        bail!("public Dev slot selection does not match the configured provider model alias");
+    }
+    let digest_is_sha256 =
+        |value: &str| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if !digest_is_sha256(&selection.selector_sha256)
+        || !digest_is_sha256(&selection.source_boundary_sha256)
+    {
+        bail!("public Dev slot selection digests must be SHA-256 hex values");
+    }
+    if selection.source_repeats != options.repeats
+        || selection.source_shuffle_seed != options.shuffle_seed
+        || selection.source_planned_slots != dataset.episodes.len() * options.repeats
+    {
+        bail!("public Dev slot selection must retain the source repeats and shuffle seed");
+    }
+    if selection.slots.is_empty() || selection.slots.len() > selection.source_planned_slots {
+        bail!("public Dev slot selection must contain a non-empty subset of planned slots");
+    }
+    let selected: BTreeSet<&str> = selection.slots.iter().map(String::as_str).collect();
+    if selected.len() != selection.slots.len() {
+        bail!("public Dev slot selection contains duplicate slot IDs");
+    }
+    Ok(())
+}
+
+fn select_public_dev_slots(
+    full_order: &[SlotIdV52],
+    selection: &PublicDevSlotSelectionV52,
+) -> Result<Vec<SlotIdV52>> {
+    let selected: BTreeSet<&str> = selection.slots.iter().map(String::as_str).collect();
+    if selected.len() != selection.slots.len() || selected.is_empty() {
+        bail!("public Dev slot selection must be non-empty and contain unique slot IDs");
+    }
+    let full: BTreeSet<String> = full_order.iter().map(SlotIdV52::stem).collect();
+    if selected.iter().any(|slot| !full.contains(*slot)) {
+        bail!("public Dev slot selection contains an ID outside the original planned schedule");
+    }
+    let order: Vec<SlotIdV52> = full_order
+        .iter()
+        .filter(|slot| selected.contains(slot.stem().as_str()))
+        .cloned()
+        .collect();
+    if order.len() != selection.slots.len() {
+        bail!("public Dev slot selection does not match the original planned schedule");
+    }
+    if order.iter().map(SlotIdV52::stem).collect::<Vec<_>>() != selection.slots {
+        bail!("public Dev slot selector order does not match the original deterministic order");
+    }
+    Ok(order)
+}
+
 /// Work item for one planned slot.
 enum SlotPlan {
     Done,
@@ -1556,6 +1756,32 @@ enum SlotPlan {
 /// A scenario with its oracle and its Turn-1 message, shared by every repeat.
 type PreparedEpisodeV52 = Arc<(EpisodeV52, SealedEpisodeOracleV52, String)>;
 
+/// The diagnostic opt-in is fingerprinted and cannot affect ranked or held-out suites.
+fn validate_dev_parity_service_tier(
+    dataset: &LoadedV52Dataset,
+    seal: &SealDigestsV52,
+    options: &RunV52SuiteOptions,
+) -> Result<()> {
+    let Some(tier) = options.model_config.get("dev_parity_service_tier") else {
+        return Ok(());
+    };
+    if tier.as_str() != Some("priority")
+        || options.model_config.get("provider").and_then(Value::as_str) != Some("openai_compatible")
+        || options.suite_id != "v53_dev"
+        || seal.suite_id != "v53_dev"
+        || options.ranked
+        || dataset
+            .episodes
+            .iter()
+            .any(|episode| episode.suite_id != "v53_dev")
+    {
+        bail!(
+            "dev_parity_service_tier requires priority, openai_compatible, and an unranked public v53_dev suite"
+        );
+    }
+    Ok(())
+}
+
 /// Preflight (§7.5): check the verified seal's suite and the ranked-run receipt, every opening against
 /// `max_opening_bytes`, and pair each episode with its oracle and rendered opening.
 fn preflight(
@@ -1563,6 +1789,8 @@ fn preflight(
     seal: &SealDigestsV52,
     options: &RunV52SuiteOptions,
 ) -> Result<BTreeMap<String, PreparedEpisodeV52>> {
+    validate_public_dev_slot_selection(dataset, seal, options)?;
+    validate_dev_parity_service_tier(dataset, seal, options)?;
     if options.suite_id == "v53_blind_fixture"
         || seal.suite_id == "v53_blind_fixture"
         || dataset
@@ -1901,6 +2129,7 @@ fn write_manifest(
 /// Everything a slot worker needs besides its slot and checkpoint.
 #[derive(Clone)]
 struct SlotWorkerShared {
+    dev_parity_service_tier: Option<String>,
     engine: Arc<dyn IgaEngineBackendV52>,
     provider: Arc<dyn Provider>,
     records: Arc<Mutex<BTreeMap<SlotIdV52, EpisodeExecutionRecordV52>>>,
@@ -1938,6 +2167,7 @@ async fn run_planned_slot(
         control: shared.control,
         opening,
         sink: Some(&sink),
+        dev_parity_service_tier: shared.dev_parity_service_tier.as_deref(),
     };
     let (record, _final) = drive_slot(&ctx, checkpoint).await?;
     write_committed_configs(shared.run_lock.root(), &slot, &record)?;
@@ -2091,6 +2321,7 @@ fn validate_reliability_base_at(
         run_phase: None,
         reliability_extension: None,
         control: None,
+        public_dev_slot_selection: None,
     };
     let recorded_inputs: RunFingerprintInputsV52 = serde_json::from_value(
         manifest
@@ -2285,6 +2516,10 @@ pub async fn run_v52_suite_with_seal(
         run_phase: run_phase.clone(),
         reliability_extension: reliability_extension.clone(),
         control: options.control,
+        public_dev_slot_selection: options
+            .public_dev_slot_selection
+            .as_ref()
+            .map(PublicDevSlotSelectionV52::binding),
     };
     let fingerprint = fingerprint_inputs.fingerprint();
     let prior = prior_run_state(
@@ -2296,7 +2531,7 @@ pub async fn run_v52_suite_with_seal(
     )?;
 
     let episode_ids: Vec<String> = episode_by_id.keys().cloned().collect();
-    let order = if let Some(extension) = &reliability_extension {
+    let full_order = if let Some(extension) = &reliability_extension {
         round_stratified_order_for_indices(
             &episode_ids,
             &extension.repeat_indices,
@@ -2305,6 +2540,11 @@ pub async fn run_v52_suite_with_seal(
         )?
     } else {
         round_stratified_order(&episode_ids, repeats, concurrency, options.shuffle_seed)
+    };
+    let order = if let Some(selection) = &options.public_dev_slot_selection {
+        select_public_dev_slots(&full_order, selection)?
+    } else {
+        full_order
     };
     if options.resume && prior.completed {
         // Resuming an already completed run must verify its existing withheld-bundle digest and
@@ -2403,11 +2643,20 @@ pub async fn run_v52_suite_with_seal(
         invocations,
         withheld_bundle_sha256: String::new(),
         control: options.control,
+        public_dev_slot_selection: options
+            .public_dev_slot_selection
+            .as_ref()
+            .map(PublicDevSlotSelectionV52::binding),
     };
     assemble_records(run_lock.root(), &records)?;
     write_manifest(run_lock.root(), &mut manifest, &records, false)?;
 
     let shared = SlotWorkerShared {
+        dev_parity_service_tier: options
+            .model_config
+            .get("dev_parity_service_tier")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         engine,
         provider,
         records: Arc::new(Mutex::new(records)),
@@ -2635,5 +2884,200 @@ mod pinned_reliability_base_tests {
         )
         .expect("pinned base_root validation must ignore path replacement");
         assert_eq!(ext.base_withheld_bundle_sha256, synth.bundle_sha256);
+    }
+}
+
+#[cfg(test)]
+mod public_dev_slot_selection_tests {
+    use super::*;
+
+    fn slot_selection(slots: Vec<String>) -> PublicDevSlotSelectionV52 {
+        PublicDevSlotSelectionV52 {
+            cohort_id: "opus_frontier".to_owned(),
+            provider_model_alias: "claude-opus-5-5-high".to_owned(),
+            selector_sha256: "a".repeat(64),
+            source_boundary_sha256: "b".repeat(64),
+            source_planned_slots: 36,
+            source_repeats: 3,
+            source_shuffle_seed: 0,
+            slots,
+        }
+    }
+
+    fn terminal_record(slot: &SlotIdV52) -> EpisodeExecutionRecordV52 {
+        serde_json::from_value(json!({
+            "episode_id": slot.episode_id,
+            "suite_id": "v53_dev",
+            "family_id": "F01",
+            "repeat_index": slot.repeat_index,
+            "provider_kind": "replay",
+            "model_id": "fixture",
+            "model_label": "fixture",
+            "effort": "medium",
+            "attempt_status": "WITHIN_PROTOCOL_STEP_LIMIT",
+            "termination_reason": "TURN_LIMIT",
+            "turns_used": 1,
+            "dry_runs_used": 0,
+            "committed": false,
+            "input_tokens": 0,
+            "cached_input_tokens": 0,
+            "output_tokens": 0,
+            "reasoning_tokens": 0,
+            "cost_usd_micros": 0,
+            "elapsed_wall_ms": 0,
+            "tool_trace": [],
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn selected_slots_resume_without_duplicates_and_keep_incomplete_footprint() {
+        let episode_ids: Vec<String> = (1..=12)
+            .map(|index| format!("v53_dev_F{index:02}_R1_s00"))
+            .collect();
+        let full_order = round_stratified_order(&episode_ids, 3, 2, 0);
+        let selected_slots: Vec<String> = full_order.iter().take(15).map(SlotIdV52::stem).collect();
+        let selection = slot_selection(selected_slots.clone());
+        let selected_order = select_public_dev_slots(&full_order, &selection).unwrap();
+        assert_eq!(
+            selected_order
+                .iter()
+                .map(SlotIdV52::stem)
+                .collect::<Vec<_>>(),
+            selected_slots
+        );
+        assert_eq!(selected_order.len(), 15);
+        assert_eq!(selection.binding().source_planned_slots, 36);
+        assert_eq!(selection.binding().selected_slots, 15);
+        assert!(selected_order.len() < selection.source_planned_slots);
+
+        let temp = tempfile::tempdir().unwrap();
+        let root = ib_core::artifact::directory(temp.path(), false).unwrap();
+        let existing: BTreeMap<SlotIdV52, EpisodeExecutionRecordV52> = selected_order
+            .iter()
+            .take(3)
+            .map(|slot| (slot.clone(), terminal_record(slot)))
+            .collect();
+        let plans = plan_slots(&root, &selected_order, &existing, "fixture-fingerprint").unwrap();
+        assert_eq!(plans.len(), 15);
+        assert_eq!(
+            plans
+                .iter()
+                .filter(|(_, plan)| matches!(plan, SlotPlan::Done))
+                .count(),
+            3
+        );
+        assert_eq!(
+            plans
+                .iter()
+                .filter(|(_, plan)| matches!(plan, SlotPlan::Run(None)))
+                .count(),
+            12
+        );
+        let planned_ids: BTreeSet<String> = plans.iter().map(|(slot, _)| slot.stem()).collect();
+        assert_eq!(planned_ids.len(), plans.len());
+        assert_eq!(planned_ids, selected_slots.into_iter().collect());
+    }
+
+    #[test]
+    fn selected_slot_planner_rejects_duplicates_unknown_ids_and_reordered_ids() {
+        let episode_ids: Vec<String> = (1..=12)
+            .map(|index| format!("v53_dev_F{index:02}_R1_s00"))
+            .collect();
+        let full_order = round_stratified_order(&episode_ids, 3, 2, 0);
+        let first_two: Vec<String> = full_order.iter().take(2).map(SlotIdV52::stem).collect();
+
+        let mut duplicate = first_two.clone();
+        duplicate.push(first_two[0].clone());
+        assert!(select_public_dev_slots(&full_order, &slot_selection(duplicate)).is_err());
+
+        let mut unknown = first_two.clone();
+        unknown.push("v53_dev_F99_R1_s00_r1".to_owned());
+        assert!(select_public_dev_slots(&full_order, &slot_selection(unknown)).is_err());
+
+        let mut reordered = first_two;
+        reordered.reverse();
+        assert!(select_public_dev_slots(&full_order, &slot_selection(reordered)).is_err());
+    }
+
+    #[test]
+    fn private_suite_cannot_use_public_dev_slot_selection() {
+        let dataset_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../datasets/v53/v53_dev");
+        let dataset = crate::config::load_v52_dataset(&dataset_path).unwrap();
+        let seal = SealDigestsV52 {
+            suite_id: "v53_core".to_owned(),
+            episodes_sha256: "1".repeat(64),
+            oracles_sha256: "2".repeat(64),
+            spec_sha256: "3".repeat(64),
+            contract_id: "fixture-contract".to_owned(),
+            protocol_id: Some(PROTOCOL_ID_V52.to_owned()),
+        };
+        let options = RunV52SuiteOptions {
+            suite_id: "v53_core".to_owned(),
+            repeats: 3,
+            shuffle_seed: 0,
+            model_config: json!({"model":"claude-opus-5-5-high"}),
+            public_dev_slot_selection: Some(slot_selection(vec![
+                "v53_dev_F01_R1_s00_r1".to_owned(),
+            ])),
+            ..RunV52SuiteOptions::default()
+        };
+        assert!(validate_public_dev_slot_selection(&dataset, &seal, &options).is_err());
+    }
+
+    #[test]
+    fn historical_full_run_cannot_resume_with_a_fresh_route_slot_selection() {
+        let seal = SealDigestsV52 {
+            suite_id: "v53_dev".to_owned(),
+            episodes_sha256: "1".repeat(64),
+            oracles_sha256: "2".repeat(64),
+            spec_sha256: "3".repeat(64),
+            contract_id: "fixture-contract".to_owned(),
+            protocol_id: Some(PROTOCOL_ID_V52.to_owned()),
+        };
+        let historical = RunFingerprintInputsV52 {
+            protocol_id: PROTOCOL_ID_V52.to_owned(),
+            system_prompt_sha256: "4".repeat(64),
+            compaction_policy_id: "fixture-compaction".to_owned(),
+            model_config: json!({"model":"claude-opus-5-5-high"}),
+            pricing_sha256: String::new(),
+            repeats: 3,
+            shuffle_seed: 0,
+            receipt_sha256: None,
+            endpoint_identity: "historical-route".to_owned(),
+            binary_sha256: "5".repeat(64),
+            seal: seal.clone(),
+            request_byte_ceiling: Some(MAX_REQUEST_BYTES_V52),
+            run_phase: None,
+            reliability_extension: None,
+            control: None,
+            public_dev_slot_selection: None,
+        };
+        let current = RunFingerprintInputsV52 {
+            public_dev_slot_selection: Some(
+                slot_selection(vec!["v53_dev_F01_R1_s00_r2".to_owned()]).binding(),
+            ),
+            ..historical.clone()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let root = ib_core::artifact::directory(temp.path(), false).unwrap();
+        let manifest = json!({
+            "fingerprint": historical.fingerprint(),
+            "fingerprint_inputs": historical,
+            "completed": false,
+            "invocations": []
+        });
+        std::fs::write(
+            temp.path().join("manifest.json"),
+            serde_json::to_vec(&manifest).unwrap(),
+        )
+        .unwrap();
+
+        let error =
+            match prior_run_state(&root, temp.path(), true, &current.fingerprint(), &current) {
+                Ok(_) => panic!("the historical run must not resume under a fresh selection"),
+                Err(error) => error,
+            };
+        assert!(error.to_string().contains("run fingerprint mismatch"));
     }
 }

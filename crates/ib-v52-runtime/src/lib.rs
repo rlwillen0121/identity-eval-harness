@@ -34,10 +34,11 @@ pub use config::{
 };
 pub use control::RunControlV52;
 pub use integrity::{
-    DIAGNOSTIC_K3_PHASE_V52, RELIABILITY_EXTENSION_PHASE_V52,
-    RELIABILITY_EXTENSION_REPEAT_INDICES_V52, ReliabilityExtensionV52, RunFingerprintInputsV52,
-    SealDigestsV52, SlotIdV52, round_stratified_order, round_stratified_order_for_indices,
-    verify_v52_seal, verify_v52_seal_against_published, withheld_bundle_sha256,
+    DIAGNOSTIC_K3_PHASE_V52, PublicDevSlotSelectionBindingV52, PublicDevSlotSelectionV52,
+    RELIABILITY_EXTENSION_PHASE_V52, RELIABILITY_EXTENSION_REPEAT_INDICES_V52,
+    ReliabilityExtensionV52, RunFingerprintInputsV52, SealDigestsV52, SlotIdV52,
+    round_stratified_order, round_stratified_order_for_indices, verify_v52_seal,
+    verify_v52_seal_against_published, withheld_bundle_sha256,
 };
 pub use mutations::{GoldMutationV52, MutationOriginV52, gold_replay_mutations_v52};
 pub use opening::{

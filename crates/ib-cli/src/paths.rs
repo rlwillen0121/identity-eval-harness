@@ -11,6 +11,34 @@ pub fn resolve(root: &Path, value: &Path) -> PathBuf {
     }
 }
 
+/// `target` written relative to the directory `base`, both canonicalized, so a record that is
+/// published or shared names where it points without naming the host's absolute layout.
+/// Resolve it again with `base.join(..)`.
+pub fn relative_to(base: &Path, target: &Path) -> Result<String> {
+    let base = base.canonicalize()?;
+    let target = target.canonicalize()?;
+    let common = base
+        .components()
+        .zip(target.components())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut relative = PathBuf::new();
+    for _ in base.components().skip(common) {
+        relative.push("..");
+    }
+    for component in target.components().skip(common) {
+        relative.push(component);
+    }
+    let text = relative
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("a recorded path is not UTF-8"))?;
+    Ok(if text.is_empty() {
+        ".".into()
+    } else {
+        text.into()
+    })
+}
+
 fn canonicalize_available(path: &Path) -> Result<PathBuf> {
     match path.canonicalize() {
         Ok(path) => Ok(path),
@@ -140,6 +168,24 @@ mod tests {
             std::os::unix::fs::symlink(&base, &alias).unwrap();
             assert!(ensure_output_separate_from_run(&alias.join("extension"), &base).is_err());
         }
+    }
+
+    #[test]
+    fn relative_to_names_a_path_from_its_base_without_the_host_prefix() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("panels/p1");
+        let sibling = dir.path().join("repo/sub");
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::create_dir_all(&sibling).unwrap();
+        assert_eq!(relative_to(&base, &base).unwrap(), ".");
+        assert_eq!(relative_to(&base, dir.path()).unwrap(), "../..");
+        assert_eq!(relative_to(dir.path(), &base).unwrap(), "panels/p1");
+        let relative = relative_to(&base, &sibling).unwrap();
+        assert_eq!(relative, "../../repo/sub");
+        assert_eq!(
+            base.join(&relative).canonicalize().unwrap(),
+            sibling.canonicalize().unwrap()
+        );
     }
 
     #[test]

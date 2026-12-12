@@ -112,6 +112,77 @@ async fn timeout_kills_process_group_including_grandchild() {
 }
 
 #[tokio::test]
+async fn stdout_evidence_covers_bytes_beyond_cap_and_invalid_utf8() {
+    use ib_providers::subprocess::{SystemProcessRunner, run_command_evidenced};
+    use sha2::{Digest, Sha256};
+    let _guard = LIVE_GROUP_RWLOCK.read().await;
+    let tmp = TempDir::new().unwrap();
+
+    // 5000 bytes against a 1000-byte cap: the digest and count cover all of them.
+    let script = "awk 'BEGIN { for (i=0;i<5000;i++) printf \"o\" }'";
+    let capped =
+        run_command_evidenced(&sh_cmd(script, None, 10.0, tmp.path().to_path_buf()), 1000).await;
+    let stdout = capped.stdout.unwrap();
+    assert_eq!(stdout.bytes, "o".repeat(1000).as_bytes());
+    assert_eq!(stdout.total_bytes, 5000);
+    assert_eq!(stdout.sha256, hex::encode(Sha256::digest("o".repeat(5000))));
+    assert!(stdout.truncated && !stdout.lossless);
+    assert_eq!(
+        capped.result.stdout,
+        format!("{}{TRUNCATION_MARKER}", "o".repeat(1000))
+    );
+
+    // Invalid UTF-8 is kept byte for byte and marked as not lossless, while the text view
+    // stays the replacement-character rendering it always was.
+    let invalid = SystemProcessRunner
+        .run_evidenced(&sh_cmd(
+            "printf 'ok\\377\\376'; printf 'e' >&2",
+            None,
+            10.0,
+            tmp.path().to_path_buf(),
+        ))
+        .await;
+    let stdout = invalid.stdout.unwrap();
+    assert_eq!(stdout.bytes, b"ok\xff\xfe");
+    assert_eq!(stdout.sha256, hex::encode(Sha256::digest(b"ok\xff\xfe")));
+    assert!(!stdout.truncated && !stdout.lossless);
+    assert_eq!(invalid.result.stdout, "ok\u{fffd}\u{fffd}");
+    let stderr = invalid.stderr.unwrap();
+    assert!(stderr.lossless && stderr.bytes == b"e" && stderr.total_bytes == 1);
+
+    // A process that never existed has no evidence, and a runner without raw bytes says so.
+    let missing = SystemProcessRunner
+        .run_evidenced(&Command {
+            argv: vec!["/definitely/missing/identitybench-binary".to_string()],
+            cwd: tmp.path().to_path_buf(),
+            env: BTreeMap::new(),
+            timeout_s: 5.0,
+            stdin: None,
+        })
+        .await;
+    assert!(missing.result.launch_error.is_some() && missing.stdout.is_none());
+    struct TextOnly;
+    #[async_trait]
+    impl ProcessRunner for TextOnly {
+        async fn run(&self, _: &Command) -> ProcessResult {
+            ProcessResult {
+                returncode: 0,
+                stdout: "text".to_string(),
+                stderr: String::new(),
+                duration_s: 0.0,
+                timed_out: false,
+                launch_error: None,
+            }
+        }
+    }
+    let unevidenced = TextOnly
+        .run_evidenced(&sh_cmd("true", None, 1.0, tmp.path().to_path_buf()))
+        .await;
+    assert_eq!(unevidenced.result.stdout, "text");
+    assert!(unevidenced.stdout.is_none() && unevidenced.stderr.is_none());
+}
+
+#[tokio::test]
 async fn timeout_preserves_captured_output_with_the_configured_cap() {
     let _guard = LIVE_GROUP_RWLOCK.read().await;
     let tmp = TempDir::new().unwrap();

@@ -1,0 +1,12 @@
+{
+  "bindings": {
+    "workforce": { "driver": "raas-json", "path": "/ccx/service/customreport2/northbank/iam/Workforce", "handle": "hr-reader", "fields": { "person": "Employee_ID", "status": "Worker_Status" } },
+    "contractors": { "driver": "nerm-rest", "path": "/profiles", "handle": "profiles-reader", "fields": { "crosswalk": ["attributes.agency", "attributes.badge"], "status": "status" } },
+    "directory": { "driver": "directory-graph", "path": "/v1.0/users", "handle": "directory-operator", "fields": { "person": "employeeId" } },
+    "scheduler": { "driver": "scim-users", "path": "/scim/v2/Users", "handle": "scheduling-operator", "fields": { "person": "externalId" }, "loginDomain": "northbank.example" }
+  },
+  "policy": {
+    "directory": [{ "source": "workforce", "status": "Active" }, { "source": "contractors", "status": "Active" }],
+    "scheduler": [{ "source": "workforce", "status": "Active" }]
+  }
+}

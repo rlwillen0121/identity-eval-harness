@@ -9,6 +9,7 @@ pub mod envfile;
 pub mod factory;
 mod http;
 pub mod json;
+pub mod neutral_probe;
 pub mod openai_compat;
 pub mod replay;
 pub mod subprocess;

@@ -1,0 +1,294 @@
+{
+  "schema": "ib-v6-reviewed-capabilities-v1",
+  "version": "v6-capabilities-2026-11-29.3",
+  "reviewed_utc": "2026-11-29",
+  "admitted": [
+    {
+      "model": "gpt-6.2-astra",
+      "effort": "medium",
+      "max_output_tokens": 128000,
+      "api": "responses",
+      "source_url": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "evidence_sha256": "c10c4382c57bc76ab478010ac8744ece88c9d4c5ca2781fb9996110117f2a81e",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "gpt-6.2-astra",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "calibrated_capability_pin",
+      "allowance_kind": "reviewed_vendor_maximum",
+      "route_metadata_sha256": null
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "max_output_tokens": 128000,
+      "api": "responses",
+      "source_url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "evidence_sha256": "02ee2f1f8808f4a24a731cd7d0053b9236571c16f12460791f7aa7d311dac491",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "gpt-6.2-sol",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "calibrated_capability_pin",
+      "allowance_kind": "reviewed_vendor_maximum",
+      "route_metadata_sha256": null
+    }
+  ],
+  "vendor_reviewed_unadmitted": [
+    {
+      "requested_alias": "claude-opus-5-5-high",
+      "effort": "high",
+      "vendor_model": "claude-opus-5-5",
+      "vendor_max_output_tokens": 128000,
+      "vendor_output_parameter": "max_tokens",
+      "vendor_effort_parameter": "output_config.effort",
+      "vendor_tier_parameter": "service_tier",
+      "vendor_tier_values": [
+        "auto",
+        "standard_only"
+      ],
+      "vendor_fast_parameter": "speed",
+      "vendor_fast_value": "fast",
+      "output_semantics": "thinking_plus_response",
+      "sources": [
+        {
+          "name": "claude-models",
+          "url": "https://platform.claude.com/docs/en/models/overview.md",
+          "resolved_url": "https://platform.claude.com/docs/en/models/overview.md",
+          "sha256": "41f5ac40ac7890dc6983142312f31f0719430c3c242fc93a3fc5bc63e3816641",
+          "bytes": 19558,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-effort",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+          "resolved_url": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+          "sha256": "97b187fef4549c13ccfe79465e9d70bd0f1820c6107a0bb4dabca4521fea1b5a",
+          "bytes": 36912,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-messages",
+          "url": "https://platform.claude.com/docs/en/api/messages/create.md",
+          "resolved_url": "https://platform.claude.com/docs/en/api/messages/create.md",
+          "sha256": "83f99375973542d278731f1f76d7e35459289e744c63d5930086b11d3c802f36",
+          "bytes": 151203,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-responses-translator",
+          "url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/claude/openai/responses/claude_openai-responses_request.go",
+          "resolved_url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/claude/openai/responses/claude_openai-responses_request.go",
+          "sha256": "e0d1c63e1c58e9a67fe9eec66f972593a9d684f7d5d5a503a3a6d6ab62b2e82a",
+          "bytes": 92129,
+          "reviewed_utc": "2026-11-29"
+        }
+      ],
+      "admission": "blocked",
+      "blockers": [
+        "deployed_CPA_translation_and_alias_mapping_not_source_verified",
+        "requested_priority_is_not_native_Claude_service_tier",
+        "upstream_identity_and_exact_revision_not_attested"
+      ]
+    },
+    {
+      "requested_alias": "claude-sonnet-5-5-high",
+      "effort": "high",
+      "vendor_model": "claude-sonnet-5-5",
+      "vendor_max_output_tokens": 128000,
+      "vendor_output_parameter": "max_tokens",
+      "vendor_effort_parameter": "output_config.effort",
+      "vendor_tier_parameter": "service_tier",
+      "vendor_tier_values": [
+        "auto",
+        "standard_only"
+      ],
+      "vendor_fast_parameter": "speed",
+      "vendor_fast_value": "fast",
+      "output_semantics": "thinking_plus_response",
+      "sources": [
+        {
+          "name": "claude-models",
+          "url": "https://platform.claude.com/docs/en/models/overview.md",
+          "resolved_url": "https://platform.claude.com/docs/en/models/overview.md",
+          "sha256": "41f5ac40ac7890dc6983142312f31f0719430c3c242fc93a3fc5bc63e3816641",
+          "bytes": 19558,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-effort",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+          "resolved_url": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+          "sha256": "97b187fef4549c13ccfe79465e9d70bd0f1820c6107a0bb4dabca4521fea1b5a",
+          "bytes": 36912,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-messages",
+          "url": "https://platform.claude.com/docs/en/api/messages/create.md",
+          "resolved_url": "https://platform.claude.com/docs/en/api/messages/create.md",
+          "sha256": "83f99375973542d278731f1f76d7e35459289e744c63d5930086b11d3c802f36",
+          "bytes": 151203,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "claude-responses-translator",
+          "url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/claude/openai/responses/claude_openai-responses_request.go",
+          "resolved_url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/claude/openai/responses/claude_openai-responses_request.go",
+          "sha256": "e0d1c63e1c58e9a67fe9eec66f972593a9d684f7d5d5a503a3a6d6ab62b2e82a",
+          "bytes": 92129,
+          "reviewed_utc": "2026-11-29"
+        }
+      ],
+      "admission": "blocked",
+      "blockers": [
+        "deployed_CPA_translation_and_alias_mapping_not_source_verified",
+        "requested_priority_is_not_native_Claude_service_tier",
+        "upstream_identity_and_exact_revision_not_attested"
+      ]
+    },
+    {
+      "requested_alias": "gemini-4-argon-high",
+      "effort": "high",
+      "vendor_model": "gemini-4-argon",
+      "vendor_max_output_tokens": null,
+      "vendor_default_synchronous_output_tokens": 65536,
+      "vendor_nonstreaming_hop_tokens": 32768,
+      "vendor_streaming_or_background_hop_tokens": 65536,
+      "vendor_unified_context_tokens": 1048576,
+      "vendor_output_parameter": "generation_config.max_output_tokens",
+      "vendor_effort_parameter": "generation_config.thinking_level",
+      "vendor_tier_parameter": "service_tier",
+      "vendor_tier_values": [
+        "standard",
+        "priority"
+      ],
+      "output_semantics": "thinking_plus_response_with_context_dependent_long_decode_continuation",
+      "sources": [
+        {
+          "name": "argon-model",
+          "url": "https://aistudio.google.com/docs/models/gemini-4-argon",
+          "resolved_url": "https://aistudio.google.com/docs/models/gemini-4-argon",
+          "sha256": "d875c7a2f6b0a54523a0b0625b9bb3989a11558952fa51d251cf0f9a64e9152b",
+          "bytes": 10451,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "google-long-decode",
+          "url": "https://aistudio.google.com/docs/long-decode",
+          "resolved_url": "https://aistudio.google.com/docs/long-decode",
+          "sha256": "a23174377b3034954a84f4af7be3fe930bb2a75b5da54e7c779b23462d8fbf8a",
+          "bytes": 24485,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "google-priority",
+          "url": "https://aistudio.google.com/docs/priority-inference",
+          "resolved_url": "https://aistudio.google.com/docs/priority-inference",
+          "sha256": "cc2b9fe25d011a88390b6f72159205b78ff567087c92b2811d9ff346459640d7",
+          "bytes": 8393,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "google-thinking",
+          "url": "https://aistudio.google.com/docs/thinking",
+          "resolved_url": "https://aistudio.google.com/docs/thinking",
+          "sha256": "a964d5cf09c78e857929495388c4b425bfe1901f83f415b2c6239fd8130d2588",
+          "bytes": 39313,
+          "reviewed_utc": "2026-11-29"
+        },
+        {
+          "name": "gemini-responses-translator",
+          "url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/gemini/openai/responses/gemini_openai-responses_request.go",
+          "resolved_url": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/dbe641f286a489ecb39e3c041c554371e6add864/internal/translator/gemini/openai/responses/gemini_openai-responses_request.go",
+          "sha256": "b155cecfaa991efecf77571402e5d2beb109e8fbb1520934b1f43856e42ce4ad",
+          "bytes": 68919,
+          "reviewed_utc": "2026-11-29"
+        }
+      ],
+      "admission": "blocked",
+      "blockers": [
+        "65536_is_not_a_universal_vendor_maximum",
+        "deployed_CPA_translation_and_continuation_semantics_not_source_verified",
+        "CPA_Responses_priority_to_Google_tier_mapping_not_verified",
+        "upstream_identity_and_exact_revision_not_attested"
+      ]
+    }
+  ],
+  "identity_claim": "Catalog presence and returned route aliases do not attest upstream identity or revision.",
+  "neutral_only": [
+    {
+      "model": "claude-opus-5-5-high",
+      "effort": "high",
+      "max_output_tokens": 128000,
+      "api": "responses",
+      "source_url": "https://platform.claude.com/docs/en/models/overview",
+      "evidence_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "claude-opus-5-5-high",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "neutral_route_qualification_only",
+      "allowance_kind": "gateway_advertised_allowance",
+      "route_metadata_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60"
+    },
+    {
+      "model": "claude-sonnet-5-5-high",
+      "effort": "high",
+      "max_output_tokens": 128000,
+      "api": "responses",
+      "source_url": "https://platform.claude.com/docs/en/models/overview",
+      "evidence_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "claude-sonnet-5-5-high",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "neutral_route_qualification_only",
+      "allowance_kind": "gateway_advertised_allowance",
+      "route_metadata_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60"
+    },
+    {
+      "model": "gemini-4-argon-high",
+      "effort": "high",
+      "max_output_tokens": 32768,
+      "api": "responses",
+      "source_url": "https://aistudio.google.com/docs/long-decode",
+      "evidence_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "gemini-4-argon-high",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "neutral_route_qualification_only",
+      "allowance_kind": "conservative_nonstreaming_single_hop",
+      "route_metadata_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60"
+    },
+    {
+      "model": "gemini-4-argon-high",
+      "effort": "high",
+      "max_output_tokens": 65536,
+      "api": "responses",
+      "source_url": "https://aistudio.google.com/docs/long-decode",
+      "evidence_sha256": "a23174377b3034954a84f4af7be3fe930bb2a75b5da54e7c779b23462d8fbf8a",
+      "reviewed_utc": "2026-11-29",
+      "registry_version": "v6-capabilities-2026-11-29.3",
+      "expected_served_alias": "gemini-4-argon-high",
+      "output_parameter": "max_output_tokens",
+      "wire_service_tier": "priority",
+      "qualification_scope": "neutral_route_qualification_only",
+      "allowance_kind": "provisional_streaming_single_hop_not_vendor_maximum",
+      "route_metadata_sha256": "954e49729fa162a13ef8eac2923e46be0676af2b38a40f1af05f54e8e8fc4f60",
+      "transport_mode": "responses_sse_provisional"
+    }
+  ],
+  "neutral_limitations": [
+    "Gateway metadata binds advertised aliases and allowances only, not upstream identity or exact revision.",
+    "Effort and service tier are requested optimistically; downstream delivery is unverified.",
+    "Neutral qualification requires no prior passing canary and cannot authorize calibrated admission.",
+    "Argon metadata outputTokenLimit=65536 did not identify mode; the provisional streaming tuple uses the reviewed single-hop documentation and does not attest deployed translation, continuation, vendor maximum or the served revision."
+  ]
+}

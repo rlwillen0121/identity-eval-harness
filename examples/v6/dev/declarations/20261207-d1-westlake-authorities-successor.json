@@ -1,0 +1,13 @@
+{
+  "schema": "identitybench.v6.public-d1-successor-declaration.v1",
+  "id": "20261207-d1-westlake-authorities-successor",
+  "public_company_file_sha256": "e6a0db5f8b49966b10df4df5bef4b805bcc9f9340983afab64c568dbcc5d0dc6",
+  "source_delta": {
+    "operator": "P_d1_source_changes_poll_snapshot_operation",
+    "predecessors": ["20261205-d1-source-delta-prereg-v2"],
+    "entries": {
+      "westlake": "e2fd916880c39f0beb9895feb11d42f76be20c8bf2de7a6c32d2ef25a2fb9c92"
+    }
+  },
+  "scope": "Public Dev only; carries forward the existing D1 witness and mutation, without altering historical declarations or source artifacts."
+}

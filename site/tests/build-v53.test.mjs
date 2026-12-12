@@ -12,6 +12,9 @@ import {
   buildV53SiteData,
   buildFullSiteData,
   serializeV53SiteData,
+  formatModelName,
+  formatTransport,
+  inferVendor,
 } from '../build.mjs';
 import { hasVendorLogo } from '../assets/scripts/logos.js';
 
@@ -210,4 +213,14 @@ test('distinct full configurations keep distinct model links when identifiers co
   fs.writeFileSync(confirmatoryPath, JSON.stringify(report));
   const { entries } = buildFullSiteData({ confirmatoryPath }).confirmatory;
   assert.notEqual(entries[0].id, entries[1].id);
+});
+
+test('label lookups ignore inherited Object.prototype members', () => {
+  for (const id of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+    assert.equal(formatTransport(id), id);
+    assert.equal(typeof formatModelName(id), 'string');
+    assert.notEqual(formatModelName(id), 'Object');
+    assert.equal(inferVendor(id), 'unknown');
+  }
+  assert.equal(formatModelName('constructor'), 'Constructor');
 });

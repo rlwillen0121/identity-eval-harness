@@ -2,14 +2,17 @@
 //! via Chat Completions (`chat_completions`) or the Responses API (`responses`).
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ib_core::pyjson::{DumpOptions, PyNumber, classify_number, dumps};
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
+use reqwest::header::{
+    ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, USER_AGENT,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 
 use crate::base::{
     Message, ModelRequest, ModelResponse, Provider, ProviderCapabilities, Role, ToolCall, Usage,
@@ -18,7 +21,7 @@ use crate::base::{
 use crate::env::paired_api_key_env;
 use crate::http::{
     MAX_PROVIDER_RESPONSE_BYTES, PLACEHOLDER_API_KEY, Redactor, env_var, is_vendor_host,
-    read_bounded_response_body, redirect_provider_error, status_error_class,
+    read_bounded_response_body_with_partial, redirect_provider_error, status_error_class,
 };
 use crate::json::{
     BoundedJsonError, MAX_RESPONSE_DEPTH, MAX_RESPONSE_NODES, bounded_token_count, load_object,
@@ -32,6 +35,13 @@ pub const UNPARSED_ARGUMENTS_KEY: &str = "_unparsed_arguments";
 
 const VENDOR_HOST: &str = "api.openai.com";
 pub const NO_TEMPERATURE_MODELS: &[&str] = &["gpt-5", "o1", "o3", "o4"];
+
+static CREDENTIAL_FIELD_MARKER_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(
+        r#"(?i)["']?(?:authorization|proxy[_-]?authorization|www[_-]?authenticate|api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|passwd|credential|cookie|secret|token)["']?\s*[:=]"#,
+    )
+    .expect("valid credential field marker regex")
+});
 
 fn credential_header_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -117,6 +127,30 @@ fn credential_header_name(name: &str) -> bool {
         })
 }
 
+fn sensitive_header_name(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "authorization"
+            | "proxy-authorization"
+            | "www-authenticate"
+            | "proxy-authenticate"
+            | "api-key"
+            | "x-api-key"
+            | "x-goog-api-key"
+            | "anthropic-api-key"
+            | "cookie"
+            | "set-cookie"
+            | "x-auth-token"
+            | "x-access-token"
+            | "x-refresh-token"
+            | "x-session-token"
+    )
+}
+
+fn contains_credential_field_marker(text: &str) -> bool {
+    CREDENTIAL_FIELD_MARKER_RE.is_match(text)
+}
+
 fn credential_auth_scheme(value: &str) -> bool {
     let mut words = value.split_ascii_whitespace();
     let Some(scheme) = words.next() else {
@@ -164,6 +198,204 @@ pub enum OpenAiApi {
     #[default]
     ChatCompletions,
     Responses,
+}
+
+/// A response-only HTTP receipt emitted before the provider parses the body.
+///
+/// `response_body` is the exact UTF-8 body when it contains no credential material. If redaction
+/// changes it, the redacted text is stored; if the body is invalid UTF-8 or contains a
+/// credential-bearing JSON field, the body is quarantined and only its digest and byte count are
+/// retained. No request headers, response headers, endpoint, or credentials are included.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenAICompatWireReceipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neutral_probe_witness: Option<crate::neutral_probe::NeutralProbeWitness>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neutral_probe_rejection: Option<String>,
+    pub attempt: u32,
+    pub http_status: Option<u16>,
+    pub response_body: Option<String>,
+    pub original_body_sha256: Option<String>,
+    pub original_body_bytes: Option<usize>,
+    pub body_redacted: bool,
+    pub body_quarantined: bool,
+    pub error_class: Option<String>,
+    /// Diagnostic transport observations only; never an admission or retention guarantee.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint_observation: Option<XaiEndpointObservation>,
+    /// Synthetic-mediated route observations. Kept separate from xAI's legacy receipt shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synthetic_endpoint_observation: Option<SyntheticEndpointObservation>,
+}
+
+/// Whitelisted observations, bound to the wire receipt but not independently attested.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct XaiEndpointObservation {
+    pub final_url_sha256: String,
+    pub tls_peer_certificate_sha256: Option<String>,
+    pub tls_version: String,
+    pub zero_data_retention: String,
+}
+
+/// Whitelisted response-route metadata for the fixed Synthetic OpenAI-compatible origin.
+/// The raw URL, response headers, credentials, and provider account data are never retained.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyntheticEndpointObservation {
+    pub final_url_sha256: String,
+    pub tls_peer_certificate_sha256: String,
+    pub tls_version: String,
+}
+
+fn official_xai_url(url: &reqwest::Url, path: &str) -> bool {
+    url.scheme() == "https"
+        && matches!(url.host_str(), Some("api.x.ai" | "us.api.x.ai"))
+        && url.port_or_known_default() == Some(443)
+        && url.path().trim_end_matches('/') == path
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+fn official_synthetic_url(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str() == Some("api.synthetic.new")
+        && url.port_or_known_default() == Some(443)
+        && url.path() == "/openai/v1/chat/completions"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+fn official_synthetic_base_url(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str() == Some("api.synthetic.new")
+        && url.port_or_known_default() == Some(443)
+        && url.path().trim_end_matches('/') == "/openai/v1"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+fn synthetic_observation(
+    url: &reqwest::Url,
+    tls: Option<&reqwest::tls::TlsInfo>,
+) -> Option<SyntheticEndpointObservation> {
+    if !official_synthetic_url(url) {
+        return None;
+    }
+    let tls = tls?;
+    let tls_version = match tls.version() {
+        Some(reqwest::tls::Version::TLS_1_2) => "tls_1_2",
+        Some(reqwest::tls::Version::TLS_1_3) => "tls_1_3",
+        _ => return None,
+    };
+    let certificate = tls.peer_certificate()?;
+    Some(SyntheticEndpointObservation {
+        final_url_sha256: hex::encode(Sha256::digest(url.as_str().as_bytes())),
+        tls_peer_certificate_sha256: hex::encode(Sha256::digest(certificate)),
+        tls_version: tls_version.into(),
+    })
+}
+
+fn xai_observation(
+    url: &reqwest::Url,
+    headers: &HeaderMap,
+    tls: Option<&reqwest::tls::TlsInfo>,
+) -> Option<XaiEndpointObservation> {
+    if !official_xai_url(url, "/v1/chat/completions") {
+        return None;
+    }
+    let mut values = headers.get_all("x-zero-data-retention").iter();
+    let retention = match (values.next(), values.next()) {
+        (None, _) => "absent",
+        (Some(value), None) if value.as_bytes() == b"true" => "reported_true",
+        (Some(value), None) if value.as_bytes() == b"false" => "reported_false",
+        _ => "invalid_or_multiple",
+    };
+    let version = match tls.and_then(|info| info.version()) {
+        Some(reqwest::tls::Version::TLS_1_2) => "tls_1_2",
+        Some(reqwest::tls::Version::TLS_1_3) => "tls_1_3",
+        _ => "unknown_or_other",
+    };
+    Some(XaiEndpointObservation {
+        final_url_sha256: hex::encode(Sha256::digest(url.as_str().as_bytes())),
+        tls_peer_certificate_sha256: tls
+            .and_then(|info| info.peer_certificate())
+            .map(|cert| hex::encode(Sha256::digest(cert))),
+        tls_version: version.into(),
+        zero_data_retention: retention.into(),
+    })
+}
+
+fn attach_xai_observation(
+    receipt: &mut OpenAICompatWireReceipt,
+    observation: Option<XaiEndpointObservation>,
+) {
+    if let Some(mut observation) = observation {
+        let valid_body = receipt
+            .response_body
+            .as_deref()
+            .and_then(|body| parse_bounded_json(body, MAX_RESPONSE_NODES, MAX_RESPONSE_DEPTH).ok())
+            .is_some_and(|(value, _)| {
+                value.get("error").is_none()
+                    && value
+                        .get("model")
+                        .and_then(Value::as_str)
+                        .is_some_and(|v| !v.is_empty())
+                    && value.get("usage").is_some_and(|usage| {
+                        usage.get("prompt_tokens").and_then(Value::as_u64).is_some()
+                            && usage
+                                .get("completion_tokens")
+                                .and_then(Value::as_u64)
+                                .is_some()
+                    })
+                    && value
+                        .get("choices")
+                        .and_then(Value::as_array)
+                        .is_some_and(|choices| {
+                            choices.len() == 1
+                                && choices[0]
+                                    .get("finish_reason")
+                                    .and_then(Value::as_str)
+                                    .is_some()
+                                && choices[0].get("message").is_some_and(|message| {
+                                    message.get("role").and_then(Value::as_str) == Some("assistant")
+                                        && message.get("content").and_then(Value::as_str).is_some()
+                                })
+                        })
+            });
+        if receipt.http_status != Some(200)
+            || receipt.error_class.is_some()
+            || receipt.body_redacted
+            || receipt.body_quarantined
+            || !valid_body
+        {
+            observation.zero_data_retention = "not_evaluated".into();
+        }
+        receipt.endpoint_observation = Some(observation);
+    }
+}
+
+impl OpenAICompatWireReceipt {
+    fn wire_error(attempt: u32, status: Option<u16>, class: &str) -> Self {
+        Self {
+            endpoint_observation: None,
+            synthetic_endpoint_observation: None,
+            neutral_probe_witness: None,
+            neutral_probe_rejection: None,
+            attempt,
+            http_status: status,
+            response_body: None,
+            original_body_sha256: None,
+            original_body_bytes: None,
+            body_redacted: false,
+            body_quarantined: false,
+            error_class: Some(class.to_string()),
+        }
+    }
 }
 
 impl OpenAiApi {
@@ -360,6 +592,247 @@ fn gateway_raw(reply: &Map<String, Value>) -> Map<String, Value> {
     raw
 }
 
+fn looks_like_credential_value(value: &Value) -> bool {
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        match value {
+            Value::String(text) => {
+                let value = text.trim();
+                let lower = value.to_ascii_lowercase();
+                if value.len() >= 32
+                    && !lower.contains("fixture")
+                    && !lower.contains("synthetic")
+                    && !lower.contains("example")
+                    && !lower.contains("redacted")
+                    && value
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"._~-+/=".contains(&byte))
+                {
+                    let unique = value
+                        .bytes()
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len();
+                    if unique >= 12 {
+                        return true;
+                    }
+                }
+                if lower.starts_with("bearer ") && value.len() >= 24 {
+                    return true;
+                }
+            }
+            Value::Array(items) => pending.extend(items),
+            // A credential-named object may contain its own independently named fields. Do not
+            // redact the whole parent object; inspect those child fields at their own keys.
+            Value::Object(_) => {}
+            _ => {}
+        }
+    }
+    false
+}
+
+fn contains_credential_field(value: &Value) -> bool {
+    let mut pending = vec![(value, false)];
+    while let Some((value, in_headers)) = pending.pop() {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map {
+                    let credential_header =
+                        sensitive_header_name(key) || (in_headers && credential_header_name(key));
+                    let credential_field =
+                        credential_header_name(key) && looks_like_credential_value(child);
+                    if (credential_header || credential_field)
+                        && !matches!(child, Value::String(value) if value == "<redacted>")
+                    {
+                        return true;
+                    }
+                    pending.push((child, in_headers || key.eq_ignore_ascii_case("headers")));
+                }
+            }
+            Value::Array(items) => pending.extend(items.iter().map(|item| (item, in_headers))),
+            _ => {}
+        }
+    }
+    false
+}
+
+fn scrub_receipt_value(value: &Value, redactor: &Redactor<'_>, in_headers: bool) -> Value {
+    match value {
+        Value::String(text) => Value::String(redactor.receipt_text(text)),
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| scrub_receipt_value(item, redactor, in_headers))
+                .collect(),
+        ),
+        Value::Object(map) => {
+            let mut safe = Map::new();
+            for (key, child) in map {
+                let safe_key = redactor.receipt_text(key);
+                let credential_header =
+                    sensitive_header_name(key) || (in_headers && credential_header_name(key));
+                let safe_child = if credential_header
+                    || (credential_header_name(key) && looks_like_credential_value(child))
+                {
+                    Value::String("<redacted>".into())
+                } else {
+                    scrub_receipt_value(child, redactor, key.eq_ignore_ascii_case("headers"))
+                };
+                safe.insert(safe_key, safe_child);
+            }
+            Value::Object(safe)
+        }
+        _ => value.clone(),
+    }
+}
+
+fn receipt_for_body(
+    attempt: u32,
+    status: u16,
+    bytes: &[u8],
+    redactor: &Redactor<'_>,
+) -> OpenAICompatWireReceipt {
+    let original_body_sha256 = hex::encode(Sha256::digest(bytes));
+    let original_body_bytes = bytes.len();
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return OpenAICompatWireReceipt {
+            endpoint_observation: None,
+            synthetic_endpoint_observation: None,
+            neutral_probe_witness: None,
+            neutral_probe_rejection: None,
+            attempt,
+            http_status: Some(status),
+            response_body: None,
+            original_body_sha256: Some(original_body_sha256),
+            original_body_bytes: Some(original_body_bytes),
+            body_redacted: false,
+            body_quarantined: true,
+            error_class: Some("non_utf8_response_body".into()),
+        };
+    };
+
+    match parse_bounded_json(text, MAX_RESPONSE_NODES, MAX_RESPONSE_DEPTH) {
+        Ok((value, _)) => {
+            let safe = scrub_receipt_value(&value, redactor, false);
+            let redaction_applied = safe != value;
+            if contains_credential_field(&value) {
+                return OpenAICompatWireReceipt {
+                    endpoint_observation: None,
+                    synthetic_endpoint_observation: None,
+                    neutral_probe_witness: None,
+                    neutral_probe_rejection: None,
+                    attempt,
+                    http_status: Some(status),
+                    response_body: None,
+                    original_body_sha256: Some(original_body_sha256),
+                    original_body_bytes: Some(original_body_bytes),
+                    body_redacted: redaction_applied,
+                    body_quarantined: true,
+                    error_class: Some("credential_field_quarantined".into()),
+                };
+            }
+
+            let response_body = if redaction_applied {
+                match serde_json::to_string(&safe) {
+                    Ok(serialized) => serialized,
+                    Err(_) => {
+                        return OpenAICompatWireReceipt {
+                            endpoint_observation: None,
+                            synthetic_endpoint_observation: None,
+                            neutral_probe_witness: None,
+                            neutral_probe_rejection: None,
+                            attempt,
+                            http_status: Some(status),
+                            response_body: None,
+                            original_body_sha256: Some(original_body_sha256),
+                            original_body_bytes: Some(original_body_bytes),
+                            body_redacted: true,
+                            body_quarantined: true,
+                            error_class: Some("sanitized_response_serialization_failed".into()),
+                        };
+                    }
+                }
+            } else {
+                text.to_owned()
+            };
+            OpenAICompatWireReceipt {
+                endpoint_observation: None,
+                synthetic_endpoint_observation: None,
+                neutral_probe_witness: None,
+                neutral_probe_rejection: None,
+                attempt,
+                http_status: Some(status),
+                response_body: Some(response_body),
+                original_body_sha256: Some(original_body_sha256),
+                original_body_bytes: Some(original_body_bytes),
+                body_redacted: redaction_applied,
+                body_quarantined: false,
+                error_class: None,
+            }
+        }
+        Err(BoundedJsonError::TooManyNodes | BoundedJsonError::TooDeep) => {
+            OpenAICompatWireReceipt {
+                endpoint_observation: None,
+                synthetic_endpoint_observation: None,
+                neutral_probe_witness: None,
+                neutral_probe_rejection: None,
+                attempt,
+                http_status: Some(status),
+                response_body: None,
+                original_body_sha256: Some(original_body_sha256),
+                original_body_bytes: Some(original_body_bytes),
+                body_redacted: false,
+                body_quarantined: true,
+                error_class: Some("uninspectable_response_body_quarantined".into()),
+            }
+        }
+        Err(BoundedJsonError::Invalid) => {
+            // Invalid JSON cannot be scrubbed structurally. Redact only to detect sensitive
+            // material, then retain no body if the fallback changed anything. This also keeps
+            // escaped protected values from being copied through an unparseable document.
+            let fallback = redactor.receipt_text(text);
+            let redaction_applied = fallback != text;
+            let sensitive_escape = text.contains(r"\u") || text.contains(r"\/");
+            let credential_marker = contains_credential_field_marker(text)
+                || contains_credential_field_marker(&fallback);
+            if redaction_applied || sensitive_escape || credential_marker {
+                OpenAICompatWireReceipt {
+                    endpoint_observation: None,
+                    synthetic_endpoint_observation: None,
+                    neutral_probe_witness: None,
+                    neutral_probe_rejection: None,
+                    attempt,
+                    http_status: Some(status),
+                    response_body: None,
+                    original_body_sha256: Some(original_body_sha256),
+                    original_body_bytes: Some(original_body_bytes),
+                    body_redacted: redaction_applied,
+                    body_quarantined: true,
+                    error_class: Some(if credential_marker {
+                        "malformed_credential_response_quarantined".into()
+                    } else {
+                        "malformed_response_body_quarantined".into()
+                    }),
+                }
+            } else {
+                OpenAICompatWireReceipt {
+                    endpoint_observation: None,
+                    synthetic_endpoint_observation: None,
+                    neutral_probe_witness: None,
+                    neutral_probe_rejection: None,
+                    attempt,
+                    http_status: Some(status),
+                    response_body: Some(text.to_owned()),
+                    original_body_sha256: Some(original_body_sha256),
+                    original_body_bytes: Some(original_body_bytes),
+                    body_redacted: false,
+                    body_quarantined: false,
+                    error_class: None,
+                }
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct OpenAICompatConfig {
     pub model: String,
@@ -371,7 +844,20 @@ pub struct OpenAICompatConfig {
     pub max_tokens_param: MaxTokensParam,
     pub provider_routing: Option<Map<String, Value>>,
     pub headers: Option<BTreeMap<String, String>>,
+    /// Optional request metadata overrides. Defaults preserve the historical provider headers.
+    pub user_agent: Option<String>,
+    pub accept: Option<String>,
     pub api: OpenAiApi,
+    /// Explicit provisional Responses SSE; never inferred from returned metadata.
+    pub stream_responses: bool,
+    /// Omit Authorization for explicitly configured keyless endpoints.
+    pub omit_authorization: bool,
+    /// Disable ambient proxy settings for an explicitly selected endpoint.
+    pub disable_system_proxy: bool,
+    /// Strict official xAI HTTPS diagnostic observations; never enables admission.
+    pub observe_official_xai: bool,
+    /// Strict Synthetic HTTPS route observations; never enables admission.
+    pub observe_synthetic_endpoint: bool,
     pub max_retries: u32,
     pub timeout_s: f64,
     pub retry_base_delay_s: f64,
@@ -397,7 +883,14 @@ impl OpenAICompatConfig {
             max_tokens_param: MaxTokensParam::ChatCompletionsDefault,
             provider_routing: None,
             headers: None,
+            user_agent: None,
+            accept: None,
             api: OpenAiApi::ChatCompletions,
+            stream_responses: false,
+            omit_authorization: false,
+            disable_system_proxy: false,
+            observe_official_xai: false,
+            observe_synthetic_endpoint: false,
             // SPEC-v5.2 §7.4: no adapter-internal retries; the runner owns the retry cap.
             max_retries: 0,
             timeout_s: 600.0,
@@ -424,9 +917,22 @@ pub struct OpenAICompatProvider {
 }
 
 impl OpenAICompatProvider {
+    #[must_use]
+    pub fn official_xai_observation_enabled(&self) -> bool {
+        self.config.observe_official_xai
+    }
+
+    #[must_use]
+    pub fn synthetic_observation_enabled(&self) -> bool {
+        self.config.observe_synthetic_endpoint
+    }
+
     pub fn new(config: OpenAICompatConfig) -> Result<Self, String> {
         let timeout =
             crate::base::provider_timeout(config.timeout_s)?.max(Duration::from_millis(1));
+        if config.stream_responses && config.api != OpenAiApi::Responses {
+            return Err("stream_responses requires the Responses API".to_string());
+        }
         if config.api == OpenAiApi::Responses
             && config.max_tokens_param != MaxTokensParam::MaxCompletionTokens
         {
@@ -478,6 +984,39 @@ impl OpenAICompatProvider {
                 "openai_compatible: custom vendor endpoint requires extra.allow_custom_endpoint: true; vendor credentials and prompts would be sent to another host".to_string(),
             );
         }
+        if config.observe_official_xai {
+            let valid_base = base_url
+                .as_deref()
+                .and_then(|base| reqwest::Url::parse(base).ok())
+                .is_some_and(|url| official_xai_url(&url, "/v1"));
+            if !valid_base
+                || !config.disable_system_proxy
+                || config.omit_authorization
+                || config.max_retries != 0
+                || config.stream_responses
+                || config.api != OpenAiApi::ChatCompletions
+                || config.headers.is_some()
+            {
+                return Err("invalid official xAI observation configuration".into());
+            }
+        }
+        if config.observe_synthetic_endpoint {
+            let valid_base = base_url
+                .as_deref()
+                .and_then(|base| reqwest::Url::parse(base).ok())
+                .is_some_and(|url| official_synthetic_base_url(&url));
+            if !valid_base
+                || !config.disable_system_proxy
+                || config.omit_authorization
+                || config.max_retries != 0
+                || config.stream_responses
+                || config.api != OpenAiApi::ChatCompletions
+                || config.headers.is_some()
+                || config.observe_official_xai
+            {
+                return Err("invalid Synthetic endpoint observation configuration".into());
+            }
+        }
         let drops_temperature =
             is_vendor_endpoint(base_url.as_deref()) && !accepts_temperature(&config.model);
 
@@ -516,6 +1055,13 @@ impl OpenAICompatProvider {
     #[must_use]
     pub fn reasoning_effort_param(&self) -> bool {
         self.config.reasoning_effort_param
+    }
+
+    /// Redact a JSON value for local operator receipts, including normalized model text.
+    /// Ordinary provider diagnostics intentionally preserve model output for replay fidelity.
+    #[must_use]
+    pub fn redact_receipt_value(&self, value: &Value) -> Value {
+        scrub_receipt_value(value, &self.redactor(), false)
     }
 
     fn redactor(&self) -> Redactor<'_> {
@@ -569,6 +1115,16 @@ impl OpenAICompatProvider {
         if let Some(ref routing) = self.provider_routing {
             params.insert("provider".to_string(), Value::Object(routing.clone()));
         }
+        // Explicit opt-in used by the v6 public Dev adapter. Existing requests omit the key.
+        if let Some(tier) = request
+            .params
+            .extra
+            .get("service_tier")
+            .and_then(Value::as_str)
+            && matches!(tier, "auto" | "default" | "flex" | "priority")
+        {
+            params.insert("service_tier".to_string(), Value::String(tier.to_owned()));
+        }
         params
     }
 
@@ -596,6 +1152,9 @@ impl OpenAICompatProvider {
             Value::from(request.params.max_output_tokens),
         );
         params.insert("store".to_string(), Value::Bool(false));
+        if self.config.stream_responses {
+            params.insert("stream".to_string(), Value::Bool(true));
+        }
 
         if let Some(temp) = request.params.temperature
             && !self.drops_temperature
@@ -611,6 +1170,15 @@ impl OpenAICompatProvider {
         }
         if let Some(ref routing) = self.provider_routing {
             params.insert("provider".to_string(), Value::Object(routing.clone()));
+        }
+        if let Some(tier) = request
+            .params
+            .extra
+            .get("service_tier")
+            .and_then(Value::as_str)
+            && matches!(tier, "auto" | "default" | "flex" | "priority")
+        {
+            params.insert("service_tier".to_string(), Value::String(tier.to_owned()));
         }
         params
     }
@@ -711,9 +1279,21 @@ impl OpenAICompatProvider {
                 let key = self.resolve_api_key()?;
                 let mut headers = HeaderMap::new();
                 headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-                let auth_val = HeaderValue::from_str(&format!("Bearer {key}"))
-                    .map_err(|e| format!("invalid api key header: {e}"))?;
-                headers.insert(AUTHORIZATION, auth_val);
+                if let Some(accept) = &self.config.accept {
+                    let value = HeaderValue::from_str(accept)
+                        .map_err(|_| "invalid Accept header value".to_string())?;
+                    headers.insert(ACCEPT, value);
+                }
+                if let Some(user_agent) = &self.config.user_agent {
+                    let value = HeaderValue::from_str(user_agent)
+                        .map_err(|_| "invalid User-Agent header value".to_string())?;
+                    headers.insert(USER_AGENT, value);
+                }
+                if !self.config.omit_authorization {
+                    let auth_val = HeaderValue::from_str(&format!("Bearer {key}"))
+                        .map_err(|_| "invalid api key header".to_string())?;
+                    headers.insert(AUTHORIZATION, auth_val);
+                }
                 if let Some(ref extra_headers) = self.config.headers {
                     for (name, val) in extra_headers {
                         let hn = HeaderName::from_bytes(name.as_bytes())
@@ -723,10 +1303,17 @@ impl OpenAICompatProvider {
                         headers.insert(hn, hv);
                     }
                 }
-                reqwest::Client::builder()
+                let mut builder = reqwest::Client::builder()
                     .timeout(self.timeout)
                     .redirect(reqwest::redirect::Policy::none())
-                    .default_headers(headers)
+                    .default_headers(headers);
+                if self.config.observe_official_xai || self.config.observe_synthetic_endpoint {
+                    builder = builder.tls_info(true);
+                }
+                if self.config.disable_system_proxy {
+                    builder = builder.no_proxy();
+                }
+                builder
                     .build()
                     .map_err(|e| format!("failed to build HTTP client: {e}"))
             })
@@ -738,18 +1325,139 @@ impl OpenAICompatProvider {
         self.redactor().fail("openai_compatible", message, raw)
     }
 
-    async fn complete_inner(&self, request: &ModelRequest) -> ModelResponse {
+    fn dev_parity_metadata_enabled(request: &ModelRequest) -> bool {
+        request
+            .params
+            .extra
+            .get("dev_parity_metadata")
+            .and_then(Value::as_bool)
+            == Some(true)
+    }
+
+    fn add_dev_parity_metadata(
+        &self,
+        raw: &mut Map<String, Value>,
+        request: &ModelRequest,
+        reply: &Map<String, Value>,
+    ) {
+        if !Self::dev_parity_metadata_enabled(request) {
+            return;
+        }
+        let string_or_null = |name: &str| {
+            reply
+                .get(name)
+                .and_then(Value::as_str)
+                .map_or(Value::Null, |value| Value::String(value.to_owned()))
+        };
+        raw.insert(
+            "dev_parity_metadata".into(),
+            Value::Object(Map::from_iter([
+                ("returned_model".into(), string_or_null("model")),
+                (
+                    "delivered_service_tier".into(),
+                    string_or_null("service_tier"),
+                ),
+                (
+                    "system_fingerprint".into(),
+                    string_or_null("system_fingerprint"),
+                ),
+                ("model_version".into(), string_or_null("model_version")),
+            ])),
+        );
+    }
+
+    /// Complete one request and synchronously hand each response-only wire receipt to `record`
+    /// before parsing the body. A receipt persistence error aborts provider parsing and is
+    /// returned unchanged to the caller.
+    pub async fn complete_with_wire_hook<E, F>(
+        &self,
+        request: &ModelRequest,
+        record: F,
+    ) -> Result<ModelResponse, E>
+    where
+        F: FnMut(&OpenAICompatWireReceipt) -> Result<(), E>,
+    {
+        let start = Instant::now();
+        let mut response = self.complete_observed(request, record, false).await?;
+        response.latency_s = start.elapsed().as_secs_f64();
+        Ok(response)
+    }
+
+    /// Separate neutral-only witness mode. Computes hash-only structure before normalization,
+    /// preserving normal body quarantine. Ordinary benchmark transport never enables this mode.
+    pub async fn complete_neutral_probe_with_wire_hook<E, F>(
+        &self,
+        request: &ModelRequest,
+        record: F,
+    ) -> Result<ModelResponse, E>
+    where
+        F: FnMut(&OpenAICompatWireReceipt) -> Result<(), E>,
+    {
+        let start = Instant::now();
+        let mut response = self.complete_observed(request, record, true).await?;
+        response.latency_s = start.elapsed().as_secs_f64();
+        Ok(response)
+    }
+
+    async fn complete_observed<E, F>(
+        &self,
+        request: &ModelRequest,
+        mut record: F,
+        neutral_probe: bool,
+    ) -> Result<ModelResponse, E>
+    where
+        F: FnMut(&OpenAICompatWireReceipt) -> Result<(), E>,
+    {
+        let mut response = sanitize_response(
+            self.complete_inner(request, &mut record, neutral_probe)
+                .await?,
+            self.kind(),
+        );
+        let ignored = self.ignored_params(request);
+        if !ignored.is_empty() {
+            let mut raw = response.raw.take().unwrap_or_default();
+            raw.insert(
+                "ignored_params".to_string(),
+                Value::Array(ignored.into_iter().map(Value::String).collect()),
+            );
+            response.raw = Some(raw);
+        }
+        self.redactor().response(&mut response);
+        Ok(response)
+    }
+
+    async fn complete_inner<E, F>(
+        &self,
+        request: &ModelRequest,
+        record: &mut F,
+        neutral_probe: bool,
+    ) -> Result<ModelResponse, E>
+    where
+        F: FnMut(&OpenAICompatWireReceipt) -> Result<(), E>,
+    {
         let Some(ref base) = self.base_url else {
             let env_name = self
                 .config
                 .base_url_env
                 .as_deref()
                 .unwrap_or(DEFAULT_BASE_URL_ENV);
-            return self.fail(&format!("environment variable {env_name} is not set"), None);
+            record(&OpenAICompatWireReceipt::wire_error(
+                1,
+                None,
+                "endpoint_unavailable",
+            ))?;
+            return Ok(self.fail(&format!("environment variable {env_name} is not set"), None));
         };
         let client = match self.get_client() {
             Ok(c) => c,
-            Err(err) => return self.fail(&format!("OpenAIError: {err}"), None),
+            Err(err) => {
+                record(&OpenAICompatWireReceipt::wire_error(
+                    1,
+                    None,
+                    "client_initialization_failed",
+                ))?;
+                return Ok(self.fail(&format!("OpenAIError: {err}"), None));
+            }
         };
         let path = match self.config.api {
             OpenAiApi::ChatCompletions => "chat/completions",
@@ -761,9 +1469,49 @@ impl OpenAICompatProvider {
         let mut last_resp = None;
         let max_attempts = self.config.max_retries.saturating_add(1);
         for attempt_idx in 0..max_attempts {
+            let attempt = attempt_idx.saturating_add(1);
             match client.post(&url).json(&body).send().await {
                 Ok(resp) => {
                     let status = resp.status().as_u16();
+                    let observation = if self.config.observe_official_xai {
+                        match xai_observation(
+                            resp.url(),
+                            resp.headers(),
+                            resp.extensions().get::<reqwest::tls::TlsInfo>(),
+                        ) {
+                            Some(observation) => Some(observation),
+                            None => {
+                                record(&OpenAICompatWireReceipt::wire_error(
+                                    attempt,
+                                    Some(status),
+                                    "unexpected_response_origin",
+                                ))?;
+                                return Ok(self.fail("unexpected response origin", None));
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                    let synthetic_observation = if self.config.observe_synthetic_endpoint {
+                        match synthetic_observation(
+                            resp.url(),
+                            resp.extensions().get::<reqwest::tls::TlsInfo>(),
+                        ) {
+                            Some(observation) => Some(observation),
+                            None => {
+                                record(&OpenAICompatWireReceipt::wire_error(
+                                    attempt,
+                                    Some(status),
+                                    "unexpected_synthetic_response_origin_or_tls",
+                                ))?;
+                                return Ok(
+                                    self.fail("unexpected Synthetic response origin or TLS", None)
+                                );
+                            }
+                        }
+                    } else {
+                        None
+                    };
                     let req_id = resp
                         .headers()
                         .get("x-request-id")
@@ -776,17 +1524,89 @@ impl OpenAICompatProvider {
                         .and_then(|v| v.to_str().ok())
                         .map(str::to_string);
                     if (300..400).contains(&status) {
+                        let mut receipt = OpenAICompatWireReceipt::wire_error(
+                            attempt,
+                            Some(status),
+                            "redirect_not_followed",
+                        );
+                        attach_xai_observation(&mut receipt, observation);
+                        receipt.synthetic_endpoint_observation = synthetic_observation.clone();
+                        record(&receipt)?;
                         let error = redirect_provider_error(status, req_id);
-                        return self.fail(&error.message, error.to_raw_map());
+                        return Ok(self.fail(&error.message, error.to_raw_map()));
                     }
-                    let response_body =
-                        match read_bounded_response_body(resp, MAX_PROVIDER_RESPONSE_BYTES).await {
-                            Ok(body) => body,
-                            Err(body_error) => {
-                                let error = body_error.into_provider_error(status, req_id.clone());
-                                return self.fail(&error.message, error.to_raw_map());
+                    let (read_result, partial_body) =
+                        read_bounded_response_body_with_partial(resp, MAX_PROVIDER_RESPONSE_BYTES)
+                            .await;
+                    let response_body = match read_result {
+                        Ok(body) => body,
+                        Err(body_error) => {
+                            let class = match body_error {
+                                crate::http::ResponseBodyError::TooLarge => {
+                                    "response_body_too_large"
+                                }
+                                crate::http::ResponseBodyError::ReadFailed => {
+                                    "response_body_read_failed"
+                                }
+                                crate::http::ResponseBodyError::AllocationFailed => {
+                                    "response_body_allocation_failed"
+                                }
+                            };
+                            let mut receipt = if body_error
+                                == crate::http::ResponseBodyError::ReadFailed
+                                && !partial_body.is_empty()
+                            {
+                                let mut receipt = receipt_for_body(
+                                    attempt,
+                                    status,
+                                    &partial_body,
+                                    &self.redactor(),
+                                );
+                                receipt.error_class = Some(class.into());
+                                receipt
+                            } else {
+                                OpenAICompatWireReceipt::wire_error(attempt, Some(status), class)
+                            };
+                            if receipt.error_class.is_none() {
+                                receipt.error_class = Some(class.into());
                             }
-                        };
+                            if self.config.stream_responses {
+                                receipt.response_body = None;
+                                receipt.body_quarantined = true;
+                            }
+                            attach_xai_observation(&mut receipt, observation);
+                            receipt.synthetic_endpoint_observation = synthetic_observation.clone();
+                            record(&receipt)?;
+                            let error = body_error.into_provider_error(status, req_id.clone());
+                            return Ok(self.fail(&error.message, error.to_raw_map()));
+                        }
+                    };
+                    let mut receipt =
+                        receipt_for_body(attempt, status, &response_body, &self.redactor());
+                    attach_xai_observation(&mut receipt, observation);
+                    receipt.synthetic_endpoint_observation = synthetic_observation;
+                    if self.config.stream_responses && status == 200 {
+                        // SSE can contain opaque reasoning or provider-only content. Keep only
+                        // bounded structural evidence and original-body digest, never the stream.
+                        receipt.response_body = None;
+                        receipt.body_quarantined = true;
+                    }
+                    if neutral_probe && status == 200 && self.config.api == OpenAiApi::Responses {
+                        let request_sha256 = hex::encode(Sha256::digest(
+                            serde_json::to_vec(&body).expect("serializable request"),
+                        ));
+                        match crate::neutral_probe::capture(
+                            &response_body,
+                            &self.config.model,
+                            &request_sha256,
+                        ) {
+                            Ok(witness) => receipt.neutral_probe_witness = Some(witness),
+                            Err(stage) => {
+                                receipt.neutral_probe_rejection = Some(stage.as_str().into())
+                            }
+                        }
+                    }
+                    record(&receipt)?;
                     let text_body = String::from_utf8_lossy(&response_body).into_owned();
 
                     if status >= 400 {
@@ -812,6 +1632,9 @@ impl OpenAICompatProvider {
                         if let Some(rid) = req_id {
                             err_raw.insert("request_id".to_string(), Value::String(rid));
                         }
+                        if let Some(reply) = parsed_err.as_ref() {
+                            self.add_dev_parity_metadata(&mut err_raw, request, reply);
+                        }
                         let cls = status_error_class(status);
                         let retryable = err_raw.get("proven_unanswered")
                             == Some(&Value::Bool(true))
@@ -820,55 +1643,71 @@ impl OpenAICompatProvider {
                         let failed = self.fail(&format!("{cls} {status}: {msg}"), Some(err_raw));
                         last_resp = Some(failed);
                         if !retryable || attempt_idx + 1 >= max_attempts {
-                            return last_resp.expect("set");
+                            return Ok(last_resp.expect("set"));
                         }
                     } else {
-                        let parsed_val: Value = match parse_bounded_json(
-                            &text_body,
-                            MAX_RESPONSE_NODES,
-                            MAX_RESPONSE_DEPTH,
-                        ) {
-                            Ok((value, _)) => value,
-                            Err(BoundedJsonError::TooManyNodes | BoundedJsonError::TooDeep) => {
-                                return self.fail(
-                                    "malformed response (response exceeds structural limits)",
-                                    None,
-                                );
+                        let parsed_val: Value = if self.config.stream_responses {
+                            let request_sha256 = hex::encode(Sha256::digest(
+                                serde_json::to_vec(&body).expect("serializable request"),
+                            ));
+                            match crate::neutral_probe::completed_stream_response(&response_body, &self.config.model, &request_sha256) {
+                                Ok(value) => value,
+                                Err(_) => return Ok(self.fail("unresolved streamed response; no continuation or retry permitted", None)),
                             }
-                            Err(BoundedJsonError::Invalid) => {
-                                let err = serde_json::from_str::<Value>(&text_body)
-                                    .expect_err("bounded JSON scan rejected invalid JSON");
-                                let label = if err.to_string().contains("recursion limit exceeded")
-                                {
-                                    "RecursionError"
-                                } else {
-                                    "JSONDecodeError"
-                                };
-                                return self.fail(
-                                    &format!("unparseable response body ({label}: {err})"),
-                                    None,
-                                );
+                        } else {
+                            match parse_bounded_json(
+                                &text_body,
+                                MAX_RESPONSE_NODES,
+                                MAX_RESPONSE_DEPTH,
+                            ) {
+                                Ok((value, _)) => value,
+                                Err(BoundedJsonError::TooManyNodes | BoundedJsonError::TooDeep) => {
+                                    return Ok(self.fail(
+                                        "malformed response (response exceeds structural limits)",
+                                        None,
+                                    ));
+                                }
+                                Err(BoundedJsonError::Invalid) => {
+                                    let err = serde_json::from_str::<Value>(&text_body)
+                                        .expect_err("bounded JSON scan rejected invalid JSON");
+                                    let label =
+                                        if err.to_string().contains("recursion limit exceeded") {
+                                            "RecursionError"
+                                        } else {
+                                            "JSONDecodeError"
+                                        };
+                                    return Ok(self.fail(
+                                        &format!("unparseable response body ({label}: {err})"),
+                                        None,
+                                    ));
+                                }
                             }
                         };
                         let Some(reply_map) = parsed_val.as_object() else {
-                            return self.fail("malformed response (expected JSON object)", None);
+                            return Ok(self.fail("malformed response (expected JSON object)", None));
                         };
                         let outcome = match self.config.api {
-                            OpenAiApi::Responses => self.parse_responses_reply(reply_map),
-                            OpenAiApi::ChatCompletions => self.to_response(reply_map),
+                            OpenAiApi::Responses => self.parse_responses_reply(reply_map, request),
+                            OpenAiApi::ChatCompletions => self.to_response(reply_map, request),
                         };
-                        return match outcome {
+                        return Ok(match outcome {
                             Ok(resp) => resp,
                             Err(problem) => {
                                 let mut failed =
                                     self.fail(&format!("malformed response ({problem})"), None);
-                                self.keep_accounting(&mut failed, reply_map);
+                                self.keep_accounting(&mut failed, reply_map, request);
                                 failed
                             }
-                        };
+                        });
                     }
                 }
                 Err(err) => {
+                    let class = if err.is_timeout() {
+                        "request_timeout"
+                    } else {
+                        "connection_error"
+                    };
+                    record(&OpenAICompatWireReceipt::wire_error(attempt, None, class))?;
                     let failed = if err.is_timeout() {
                         let mut raw = Map::new();
                         raw.insert(
@@ -896,7 +1735,7 @@ impl OpenAICompatProvider {
                         == Some(&Value::Bool(true));
                     last_resp = Some(failed);
                     if !proven_unanswered || attempt_idx + 1 >= max_attempts {
-                        return last_resp.expect("set");
+                        return Ok(last_resp.expect("set"));
                     }
                 }
             }
@@ -906,10 +1745,15 @@ impl OpenAICompatProvider {
                 tokio::time::sleep(Duration::from_secs_f64(delay)).await;
             }
         }
-        last_resp.unwrap_or_else(|| self.fail("no response", None))
+        Ok(last_resp.unwrap_or_else(|| self.fail("no response", None)))
     }
 
-    fn keep_accounting(&self, response: &mut ModelResponse, reply: &Map<String, Value>) {
+    fn keep_accounting(
+        &self,
+        response: &mut ModelResponse,
+        reply: &Map<String, Value>,
+        request: &ModelRequest,
+    ) {
         let usage_val = reply.get("usage");
         response.usage = if self.config.api == OpenAiApi::Responses {
             responses_usage(usage_val)
@@ -925,12 +1769,36 @@ impl OpenAICompatProvider {
         if let Some(ru) = usage_val.and_then(raw_usage_payload) {
             raw.insert("raw_usage".to_string(), Value::Object(ru));
         }
+        self.add_dev_parity_metadata(&mut raw, request, reply);
         if !raw.is_empty() {
             response.raw = Some(raw);
         }
     }
 
-    fn to_response(&self, completion: &Map<String, Value>) -> Result<ModelResponse, String> {
+    /// Parse a retained chat body with the same bounds and decoder as live transport.
+    /// This performs no network access and does not infer success from an HTTP status.
+    pub fn parse_retained_chat_body(
+        &self,
+        body: &str,
+        request: &ModelRequest,
+    ) -> Result<ModelResponse, String> {
+        if self.config.api != OpenAiApi::ChatCompletions || body.len() > MAX_PROVIDER_RESPONSE_BYTES
+        {
+            return Err("invalid retained chat response".into());
+        }
+        let (value, _) = parse_bounded_json(body, MAX_RESPONSE_NODES, MAX_RESPONSE_DEPTH)
+            .map_err(|_| "invalid retained chat response".to_string())?;
+        let object = value
+            .as_object()
+            .ok_or_else(|| "invalid retained chat response".to_string())?;
+        self.to_response(object, request)
+    }
+
+    fn to_response(
+        &self,
+        completion: &Map<String, Value>,
+        request: &ModelRequest,
+    ) -> Result<ModelResponse, String> {
         let usage_val = completion.get("usage");
         let (cost, _) = reported_cost(usage_val);
         let mut raw = Map::new();
@@ -953,6 +1821,7 @@ impl OpenAICompatProvider {
         for (k, v) in gateway_raw(completion) {
             raw.insert(k, v);
         }
+        self.add_dev_parity_metadata(&mut raw, request, completion);
 
         let mut response = ModelResponse {
             usage: chat_usage(usage_val),
@@ -1057,7 +1926,11 @@ impl OpenAICompatProvider {
         Ok(response)
     }
 
-    fn parse_responses_reply(&self, reply: &Map<String, Value>) -> Result<ModelResponse, String> {
+    fn parse_responses_reply(
+        &self,
+        reply: &Map<String, Value>,
+        request: &ModelRequest,
+    ) -> Result<ModelResponse, String> {
         let usage_val = reply.get("usage");
         let (cost, _) = reported_cost(usage_val);
         let mut raw = Map::new();
@@ -1067,6 +1940,7 @@ impl OpenAICompatProvider {
         for (k, v) in gateway_raw(reply) {
             raw.insert(k, v);
         }
+        self.add_dev_parity_metadata(&mut raw, request, reply);
         if let Some(ru) = usage_val.and_then(raw_usage_payload) {
             raw.insert("raw_usage".to_string(), Value::Object(ru));
         }
@@ -1288,18 +2162,12 @@ impl Provider for OpenAICompatProvider {
 
     async fn complete(&self, request: &ModelRequest) -> ModelResponse {
         let start = Instant::now();
-        let mut response = sanitize_response(self.complete_inner(request).await, self.kind());
+        let mut no_op = |_: &OpenAICompatWireReceipt| Ok::<(), std::convert::Infallible>(());
+        let mut response = match self.complete_observed(request, &mut no_op, false).await {
+            Ok(response) => response,
+            Err(never) => match never {},
+        };
         response.latency_s = start.elapsed().as_secs_f64();
-        let ignored = self.ignored_params(request);
-        if !ignored.is_empty() {
-            let mut raw = response.raw.take().unwrap_or_default();
-            raw.insert(
-                "ignored_params".to_string(),
-                Value::Array(ignored.into_iter().map(Value::String).collect()),
-            );
-            response.raw = Some(raw);
-        }
-        self.redactor().response(&mut response);
         response
     }
 }
@@ -1320,5 +2188,111 @@ fn resolve_base_url(
         Some(DEFAULT_BASE_URL.to_string())
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod xai_observation_tests {
+    use super::*;
+
+    const CHAT: &str = r#"{"model":"fixture","usage":{"prompt_tokens":1,"completion_tokens":1},"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}"#;
+
+    fn observe(status: u16, body: &str, values: &[&'static str]) -> OpenAICompatWireReceipt {
+        let mut headers = HeaderMap::new();
+        for value in values {
+            headers.append("x-zero-data-retention", HeaderValue::from_static(value));
+        }
+        headers.insert("unrelated", HeaderValue::from_static("never-retain-this"));
+        let url = reqwest::Url::parse("https://api.x.ai/v1/chat/completions").unwrap();
+        let observation = xai_observation(&url, &headers, None);
+        let mut receipt = OpenAICompatWireReceipt::wire_error(1, Some(status), "fixture");
+        receipt.error_class = None;
+        receipt.response_body = Some(body.into());
+        attach_xai_observation(&mut receipt, observation);
+        receipt
+    }
+
+    #[test]
+    fn xai_observation_whitelists_and_suppresses_failures() {
+        for (values, expected) in [
+            (vec!["true"], "reported_true"),
+            (vec!["false"], "reported_false"),
+            (vec![], "absent"),
+            (vec!["true", "false"], "invalid_or_multiple"),
+            (vec!["unexpected"], "invalid_or_multiple"),
+        ] {
+            let receipt = observe(200, CHAT, &values);
+            assert_eq!(
+                receipt
+                    .endpoint_observation
+                    .as_ref()
+                    .unwrap()
+                    .zero_data_retention,
+                expected
+            );
+            assert!(
+                !serde_json::to_string(&receipt)
+                    .unwrap()
+                    .contains("never-retain-this")
+            );
+        }
+        for (status, body) in [(429, "{}"), (302, "{}"), (200, "not json"), (200, "[]")] {
+            assert_eq!(
+                observe(status, body, &["true"])
+                    .endpoint_observation
+                    .unwrap()
+                    .zero_data_retention,
+                "not_evaluated"
+            );
+        }
+        let mut receipt = observe(200, CHAT, &["true"]);
+        receipt.body_quarantined = true;
+        let observation = receipt.endpoint_observation.take();
+        attach_xai_observation(&mut receipt, observation);
+        assert_eq!(
+            receipt.endpoint_observation.unwrap().zero_data_retention,
+            "not_evaluated"
+        );
+    }
+
+    #[test]
+    fn xai_observation_rejects_nonofficial_targets_and_preserves_old_receipts() {
+        for url in [
+            "http://api.x.ai/v1/chat/completions",
+            "https://example.org/v1/chat/completions",
+            "https://api.x.ai:444/v1/chat/completions",
+            "https://api.x.ai/v1/chat/completions?key=secret",
+            "https://api.x.ai/v1/other",
+        ] {
+            assert!(
+                xai_observation(&reqwest::Url::parse(url).unwrap(), &HeaderMap::new(), None)
+                    .is_none()
+            );
+        }
+        let receipt = OpenAICompatWireReceipt::wire_error(1, None, "fixture");
+        assert_eq!(
+            serde_json::to_string(&receipt).unwrap(),
+            r#"{"attempt":1,"http_status":null,"response_body":null,"original_body_sha256":null,"original_body_bytes":null,"body_redacted":false,"body_quarantined":false,"error_class":"fixture"}"#
+        );
+    }
+
+    #[test]
+    fn synthetic_observation_requires_the_fixed_origin_and_a_separate_receipt() {
+        for url in [
+            "http://api.synthetic.new/openai/v1/chat/completions",
+            "https://example.org/openai/v1/chat/completions",
+            "https://api.synthetic.new:444/openai/v1/chat/completions",
+            "https://api.synthetic.new/openai/v1/chat/completions?key=secret",
+            "https://api.synthetic.new/openai/v1/other",
+        ] {
+            assert!(!official_synthetic_url(&reqwest::Url::parse(url).unwrap()));
+        }
+        assert!(official_synthetic_url(
+            &reqwest::Url::parse("https://api.synthetic.new/openai/v1/chat/completions").unwrap()
+        ));
+        let receipt = OpenAICompatWireReceipt::wire_error(1, None, "fixture");
+        let json = serde_json::to_value(receipt).unwrap();
+        assert!(json.get("endpoint_observation").is_none());
+        assert!(json.get("synthetic_endpoint_observation").is_none());
     }
 }

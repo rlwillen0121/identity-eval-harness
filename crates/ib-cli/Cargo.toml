@@ -16,17 +16,22 @@ anyhow.workspace = true
 clap.workspace = true
 hex.workspace = true
 ib-core.workspace = true
+ib-v6.workspace = true
 ib-providers.workspace = true
 ib-v52-engine.workspace = true
 ib-v52-generator.workspace = true
 ib-v52-runtime.workspace = true
 ib-v52-schemas.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+ring = "0.17"
 tokio.workspace = true
 zeroize.workspace = true
 
-[dev-dependencies]
 tempfile.workspace = true
+
+[dev-dependencies]
+ring = "0.17"
 
 [lints]
 workspace = true

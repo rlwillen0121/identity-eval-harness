@@ -1,0 +1,4 @@
+{
+  "hook_failure_mode": "block",
+  "sandbox_fallback_policy": "block"
+}

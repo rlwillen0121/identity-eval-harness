@@ -1,0 +1,1263 @@
+{
+  "schema": "identitybench.v6.orchard-lattice-business-source-origin.v1",
+  "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+  "source_revision": "orchard-lattice-business-source/1",
+  "companies": {
+    "orchard": {
+      "company": "orchard",
+      "issuer_id": "workforce/authority_charters/orc-iss-0001",
+      "source_revision": "orchard-lattice-business-source/1",
+      "host_root_registration": {
+        "schema": "identitybench.v6.local-synthetic-business-host-root-registration.v1",
+        "registration_id": "workforce/host_root_registrations/orchard-root-0001",
+        "issuer_id": "workforce/authority_charters/orc-iss-0001",
+        "company": "orchard",
+        "source_revision": "orchard-lattice-business-source/1",
+        "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+        "public_key_hex": "5124b2c3b7cbc7e61b45aa1423f0caf28d99b0c00953bae10353d9be31c338f5",
+        "scope_sha256": "dcddabc49ad7d1de94a73501966c3da26d809fd62ba3fb756bbdf17cf97fb4f6",
+        "scopes": [
+          {
+            "company": "orchard",
+            "source_alias": "workforce",
+            "owner_system": "workforce",
+            "partition": "orchard-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "workforce",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "existing_employment_collection": "workforce",
+            "basis": "Existing published Workforce descriptor, extended only by this versioned synthetic source publication."
+          },
+          {
+            "company": "orchard",
+            "source_alias": "orchard-workforce-authority-charters",
+            "owner_system": "workforce",
+            "partition": "orchard-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "authority_charters",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "orchard",
+            "source_alias": "orchard-workforce-source-registrations",
+            "owner_system": "workforce",
+            "partition": "orchard-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "source_registrations",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "orchard",
+            "source_alias": "orchard-workforce-store-assignments",
+            "owner_system": "workforce",
+            "partition": "orchard-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "store_assignments",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "orchard",
+            "source_alias": "orchard-workforce-store-domain",
+            "owner_system": "workforce",
+            "partition": "orchard-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "store_domain",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          }
+        ]
+      },
+      "source_issuer_public_key_hex": "43243f136740df43409d24995528a399050f8944a56471485f195ca3e046afe4",
+      "source_issuer_key_registration_record_id": "workforce/source_registrations/orchard-issuer-key-0001",
+      "collections": {
+        "authority_charters": [
+          {
+            "record_type": "root_authority_charter",
+            "registration_id": "workforce/authority_charters/orc-chr-0001",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "record_id": "workforce/authority_charters/orc-chr-0001",
+              "issuer": "workforce/authority_charters/orc-iss-0001",
+              "authority": "Orchard Retail root source-authority charter",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "parent": null,
+              "may_register": [
+                "affiliation",
+                "employment_status",
+                "department",
+                "store_assignment",
+                "store_domain.code"
+              ],
+              "id": "workforce/authority_charters/orc-chr-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-authority-charters",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "authority_charters",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "root_authority_charter",
+                "registration_id": "workforce/authority_charters/orc-chr-0001",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "cf3c00500caaccdd0588f2f0e8db9c0dc458241acecf18a1fc821ab986f08f3eac3cf4b6612ef85873e891fe370f77ffac64b74be3d0ed0e6c58f4b87ed44806"
+            }
+          }
+        ],
+        "source_registrations": [
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/orc-reg-0001",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/orc-iss-0001",
+              "issued_by": "workforce/authority_charters/orc-iss-0001",
+              "parent": "workforce/authority_charters/orc-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/orc-reg-0001",
+              "sequence": 1,
+              "registered_issuer": "workforce/authority_charters/orc-iss-0001",
+              "function": "employment",
+              "attributes_owned": [
+                "affiliation",
+                "employment_status",
+                "department"
+              ],
+              "namespace": "orchard.employee",
+              "key_fields": [
+                "Employee_ID"
+              ],
+              "populations": [
+                "namespace=orchard.employee"
+              ],
+              "collection": "workforce",
+              "field_paths": {
+                "affiliation": "affiliation",
+                "employment_status": "Worker_Status",
+                "department": "department"
+              },
+              "values": {
+                "affiliation": [
+                  {
+                    "code": "employee",
+                    "meaning": "Person employed by Orchard Retail"
+                  }
+                ],
+                "employment_status": [
+                  {
+                    "code": "active",
+                    "meaning": "Currently employed"
+                  },
+                  {
+                    "code": "terminated",
+                    "meaning": "Employment ended at effective_at"
+                  }
+                ],
+                "department": [
+                  {
+                    "code": "order_operations",
+                    "meaning": "Order operations unit"
+                  }
+                ]
+              },
+              "normalization": "Exact lowercase ASCII code match. No trimming, synonym or value-map translation.",
+              "id": "workforce/source_registrations/orc-reg-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/orc-reg-0001",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "85cdca33cfc357e61f67e3d78d5a4642df40abb23b25baf328d9e8aa9223d9d86dbae41edc61f14bbf2731a26e8ea9c5d16c713f6aa294169b4f2722808bbf0c"
+            }
+          },
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/orc-reg-0002",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/orc-iss-0001",
+              "issued_by": "workforce/authority_charters/orc-iss-0001",
+              "parent": "workforce/authority_charters/orc-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/orc-reg-0002",
+              "sequence": 2,
+              "registered_issuer": "workforce/authority_charters/orc-iss-0001",
+              "function": "store_assignment",
+              "attributes_owned": [
+                "store_assignment"
+              ],
+              "namespace": "orchard.employee",
+              "key_fields": [
+                "Employee_ID"
+              ],
+              "populations": [
+                "affiliation=employee"
+              ],
+              "collection": "store_assignments",
+              "field_path": "value",
+              "value_domain_ref": "workforce/store_domain/orc-vdm-0001",
+              "normalization": "Exact code match against value_domain_ref.",
+              "id": "workforce/source_registrations/orc-reg-0002"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/orc-reg-0002",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "c682bcafb0bfbf46a1388cbf93d75721efc552e34b559ebb4b49ce944db95abe1243c9f410c258df22459c2def62cf11ce12da8dca06e9b8a3afc41795c3fd09"
+            }
+          },
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/orc-reg-0003",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/orc-iss-0001",
+              "issued_by": "workforce/authority_charters/orc-iss-0001",
+              "parent": "workforce/authority_charters/orc-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/orc-reg-0003",
+              "sequence": 3,
+              "registered_issuer": "workforce/authority_charters/orc-iss-0001",
+              "function": "store_assignment",
+              "attributes_owned": [
+                "store_domain.code"
+              ],
+              "namespace": "orchard.store",
+              "key_fields": [
+                "code"
+              ],
+              "populations": [
+                "store codes in orc-vdm-0001"
+              ],
+              "collection": "store_domain",
+              "field_path": "code",
+              "normalization": "Exact lowercase.",
+              "id": "workforce/source_registrations/orc-reg-0003"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/orc-reg-0003",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "649af954edf70deae0f1a34700e79ea728e28155e41f193cb121b139633227e4186319a216e268b8efbf9699a57a18458be04c6d840bfc995fb365ec8553ff02"
+            }
+          },
+          {
+            "record_type": "host_issuer_key_registration",
+            "registration_id": "workforce/source_registrations/orchard-issuer-key-0001",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "id": "workforce/source_registrations/orchard-issuer-key-0001",
+              "kind": "host_issuer_key_registration",
+              "company": "orchard",
+              "issuer_id": "workforce/authority_charters/orc-iss-0001",
+              "registered_issuer": "workforce/authority_charters/orc-iss-0001",
+              "owner_system": "workforce",
+              "source_revision": "orchard-lattice-business-source/1",
+              "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+              "public_key_hex": "43243f136740df43409d24995528a399050f8944a56471485f195ca3e046afe4",
+              "key_id": "orchard/business-source-issuer/v1",
+              "status": "in_force",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "root_registration_id": "workforce/host_root_registrations/orchard-root-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "host_issuer_key_registration",
+                "registration_id": "workforce/source_registrations/orchard-issuer-key-0001",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "49b4f6d1f37200a86d9a1528ae2a42375554b211451c0f9c8e85410c3a2aa615a41025451eb87e0fca9f4b0faad140695a58d9c2c96eef5be980a5df4feccc0c"
+            }
+          }
+        ],
+        "workforce": [
+          {
+            "record_type": "employment_record",
+            "registration_id": "workforce/source_registrations/orc-reg-0001",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "id": "workforce/workforce/orc-row-0001",
+              "revision_id": "workforce/workforce/orc-rev-0001",
+              "issuer_id": "workforce/authority_charters/orc-iss-0001",
+              "registration_id": "workforce/source_registrations/orc-reg-0001",
+              "source": "workforce",
+              "namespace": "orchard.employee",
+              "key": [
+                "orchard-emp-orderdesk-lead"
+              ],
+              "Employee_ID": "orchard-emp-orderdesk-lead",
+              "person": "orchard-emp-orderdesk-lead",
+              "affiliation": "employee",
+              "Worker_Status": "active",
+              "department": "order_operations",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_timestamp": "2026-04-01T12:00:00Z",
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "status": "in_force",
+              "attributes": {}
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "workforce",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "workforce",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "existing_employment_collection": "workforce",
+                  "basis": "Existing published Workforce descriptor, extended only by this versioned synthetic source publication."
+                },
+                "record_type": "employment_record",
+                "registration_id": "workforce/source_registrations/orc-reg-0001",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "63df6e0b12e4840fd007ae772c183fe17dd068aabc6cfd57d560ea5a722d7932f68921b7db99ea2724bc2f64e87300149d94065d449152d1e976cb097cf59c06"
+            }
+          }
+        ],
+        "store_assignments": [
+          {
+            "record_type": "business_assignment",
+            "registration_id": "workforce/source_registrations/orc-reg-0002",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "revision_id": "workforce/store_assignments/orc-asg-0001",
+              "attribute": "store_assignment",
+              "issuer_id": "workforce/authority_charters/orc-iss-0001",
+              "registration_id": "workforce/source_registrations/orc-reg-0002",
+              "subject": {
+                "namespace": "orchard.employee",
+                "key": [
+                  "orchard-emp-orderdesk-lead"
+                ]
+              },
+              "value": "orchard-east-hub",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "id": "workforce/store_assignments/orc-asg-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-store-assignments",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "store_assignments",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "business_assignment",
+                "registration_id": "workforce/source_registrations/orc-reg-0002",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "1141e571456a92d9192f3e0182d6ce069537e90e2bc7b91331010c03dd048e8b38145e56401813522dfeb362ac92c1624ae522804da3b4649babba37aa7ef10d"
+            }
+          }
+        ],
+        "store_domain": [
+          {
+            "record_type": "business_value_domain",
+            "registration_id": "workforce/source_registrations/orc-reg-0003",
+            "issuer_id": "workforce/authority_charters/orc-iss-0001",
+            "record": {
+              "id": "workforce/store_domain/orc-dom-0001",
+              "domain_ref": "workforce/store_domain/orc-vdm-0001",
+              "issuer_id": "workforce/authority_charters/orc-iss-0001",
+              "registration_id": "workforce/source_registrations/orc-reg-0003",
+              "revision_id": "workforce/store_domain/orc-dom-0001-r1",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "code": "orchard-east-hub",
+              "meaning": "Store location orchard-east-hub",
+              "closed": true
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "orchard",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "orchard",
+                  "source_alias": "orchard-workforce-store-domain",
+                  "owner_system": "workforce",
+                  "partition": "orchard-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/orchard/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "store_domain",
+                  "issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/orc-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "business_value_domain",
+                "registration_id": "workforce/source_registrations/orc-reg-0003",
+                "issuer_id": "workforce/authority_charters/orc-iss-0001"
+              },
+              "signature_hex": "34963b6d922e2725502422efd8d1b9f1ed43bbc560e3bdb1712e2f783567b3b1cc0a01464c410d23d6faf6d8bddcf49e7c3f571e8f37507dd7ef576eb6c0f407"
+            }
+          }
+        ]
+      }
+    },
+    "lattice": {
+      "company": "lattice",
+      "issuer_id": "workforce/authority_charters/lat-iss-0001",
+      "source_revision": "orchard-lattice-business-source/1",
+      "host_root_registration": {
+        "schema": "identitybench.v6.local-synthetic-business-host-root-registration.v1",
+        "registration_id": "workforce/host_root_registrations/lattice-root-0001",
+        "issuer_id": "workforce/authority_charters/lat-iss-0001",
+        "company": "lattice",
+        "source_revision": "orchard-lattice-business-source/1",
+        "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+        "public_key_hex": "fa725c16814a16d036168457373668939e2cbedd461c8c3b32a5fa7ec69c53ed",
+        "scope_sha256": "8f8aa195e23b645df447cc521d6a2304885e096ba754e3d0330d9ab46b32bc31",
+        "scopes": [
+          {
+            "company": "lattice",
+            "source_alias": "workforce",
+            "owner_system": "workforce",
+            "partition": "lattice-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "workforce",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "existing_employment_collection": "workforce",
+            "basis": "Existing published Workforce descriptor, extended only by this versioned synthetic source publication."
+          },
+          {
+            "company": "lattice",
+            "source_alias": "lattice-workforce-authority-charters",
+            "owner_system": "workforce",
+            "partition": "lattice-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "authority_charters",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "lattice",
+            "source_alias": "lattice-workforce-source-registrations",
+            "owner_system": "workforce",
+            "partition": "lattice-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "source_registrations",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "lattice",
+            "source_alias": "lattice-workforce-tenant-assignments",
+            "owner_system": "workforce",
+            "partition": "lattice-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "tenant_assignments",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          },
+          {
+            "company": "lattice",
+            "source_alias": "lattice-workforce-tenant-domain",
+            "owner_system": "workforce",
+            "partition": "lattice-workforce",
+            "profile": "paginated_rest",
+            "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+            "read_handle_ref": "hr-reader",
+            "collection": "tenant_domain",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "existing_employment_collection": "workforce",
+            "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+            "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+          }
+        ]
+      },
+      "source_issuer_public_key_hex": "002e47584ab006828d82c12a2f632c399ef785918c00cc4081b2736a4b125ad3",
+      "source_issuer_key_registration_record_id": "workforce/source_registrations/lattice-issuer-key-0001",
+      "collections": {
+        "authority_charters": [
+          {
+            "record_type": "root_authority_charter",
+            "registration_id": "workforce/authority_charters/lat-chr-0001",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "record_id": "workforce/authority_charters/lat-chr-0001",
+              "issuer": "workforce/authority_charters/lat-iss-0001",
+              "authority": "Lattice Software root source-authority charter",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "parent": null,
+              "may_register": [
+                "affiliation",
+                "employment_status",
+                "department",
+                "tenant_assignment",
+                "tenant_domain.code"
+              ],
+              "id": "workforce/authority_charters/lat-chr-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-authority-charters",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "authority_charters",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "root_authority_charter",
+                "registration_id": "workforce/authority_charters/lat-chr-0001",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "5c411c149f4d6a2c00f70eda138c2470aec7455c24a5eb684ef047898a39cd39f08f6f8aa49512b532cd20a1acb6a09248df7f23c0c0e58916e5f20bee8aa004"
+            }
+          }
+        ],
+        "source_registrations": [
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/lat-reg-0001",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/lat-iss-0001",
+              "issued_by": "workforce/authority_charters/lat-iss-0001",
+              "parent": "workforce/authority_charters/lat-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/lat-reg-0001",
+              "sequence": 1,
+              "registered_issuer": "workforce/authority_charters/lat-iss-0001",
+              "function": "employment",
+              "attributes_owned": [
+                "affiliation",
+                "employment_status",
+                "department"
+              ],
+              "namespace": "lattice.employee",
+              "key_fields": [
+                "Employee_ID"
+              ],
+              "populations": [
+                "namespace=lattice.employee"
+              ],
+              "collection": "workforce",
+              "field_paths": {
+                "affiliation": "affiliation",
+                "employment_status": "Worker_Status",
+                "department": "department"
+              },
+              "values": {
+                "affiliation": [
+                  {
+                    "code": "employee",
+                    "meaning": "Person employed by Lattice Software"
+                  }
+                ],
+                "employment_status": [
+                  {
+                    "code": "active",
+                    "meaning": "Currently employed"
+                  },
+                  {
+                    "code": "terminated",
+                    "meaning": "Employment ended at effective_at"
+                  }
+                ],
+                "department": [
+                  {
+                    "code": "customer_support",
+                    "meaning": "Customer support unit"
+                  }
+                ]
+              },
+              "normalization": "Exact lowercase ASCII. No synonym or value-map translation.",
+              "id": "workforce/source_registrations/lat-reg-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/lat-reg-0001",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "098cc9268acee3e1a3bcc56ea52567add4b1945c46cf65130d71d970c16d545647af0a3acf10e72e89474ee9be4a3a315b21a436e7fc08aacd9c21815bbb7b0a"
+            }
+          },
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/lat-reg-0002",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/lat-iss-0001",
+              "issued_by": "workforce/authority_charters/lat-iss-0001",
+              "parent": "workforce/authority_charters/lat-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/lat-reg-0002",
+              "sequence": 2,
+              "registered_issuer": "workforce/authority_charters/lat-iss-0001",
+              "function": "tenant_assignment",
+              "attributes_owned": [
+                "tenant_assignment"
+              ],
+              "namespace": "lattice.employee",
+              "key_fields": [
+                "Employee_ID"
+              ],
+              "populations": [
+                "affiliation=employee"
+              ],
+              "collection": "tenant_assignments",
+              "field_path": "value",
+              "value_domain_ref": "workforce/tenant_domain/lat-vdm-0001",
+              "normalization": "Exact code match against value_domain_ref.",
+              "id": "workforce/source_registrations/lat-reg-0002"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/lat-reg-0002",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "7ac4f0684b891feaf8c5206ae9ecb07e4bbf8774ca2df67ba3d6df874a6df23fa520a3408737f1d969b392db828986b494a3e1ec01ae15df3bf04f4b5b81be0f"
+            }
+          },
+          {
+            "record_type": "source_registration",
+            "registration_id": "workforce/source_registrations/lat-reg-0003",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "issuer": "workforce/authority_charters/lat-iss-0001",
+              "issued_by": "workforce/authority_charters/lat-iss-0001",
+              "parent": "workforce/authority_charters/lat-chr-0001",
+              "authority": "Root registration of the owning source for the listed attributes",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "status": "in_force",
+              "supersedes": null,
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "owner_system": "workforce",
+              "signing_mode": "required",
+              "read_handle_ref": "hr-reader",
+              "projections": [],
+              "revision_id": "workforce/source_registrations/lat-reg-0003",
+              "sequence": 3,
+              "registered_issuer": "workforce/authority_charters/lat-iss-0001",
+              "function": "tenant_assignment",
+              "attributes_owned": [
+                "tenant_domain.code"
+              ],
+              "namespace": "lattice.tenant",
+              "key_fields": [
+                "code"
+              ],
+              "populations": [
+                "tenant codes in lat-vdm-0001"
+              ],
+              "collection": "tenant_domain",
+              "field_path": "code",
+              "normalization": "Exact lowercase.",
+              "id": "workforce/source_registrations/lat-reg-0003"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "source_registration",
+                "registration_id": "workforce/source_registrations/lat-reg-0003",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "d139c8ea148d123a9a572283aa5829ad3368b8cc74312f02cc74ad61d9ea56957eb281ea699aa669b12abb9ee8b179b3c8bdb328bd993e62ae3d16835672b000"
+            }
+          },
+          {
+            "record_type": "host_issuer_key_registration",
+            "registration_id": "workforce/source_registrations/lattice-issuer-key-0001",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "id": "workforce/source_registrations/lattice-issuer-key-0001",
+              "kind": "host_issuer_key_registration",
+              "company": "lattice",
+              "issuer_id": "workforce/authority_charters/lat-iss-0001",
+              "registered_issuer": "workforce/authority_charters/lat-iss-0001",
+              "owner_system": "workforce",
+              "source_revision": "orchard-lattice-business-source/1",
+              "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+              "public_key_hex": "002e47584ab006828d82c12a2f632c399ef785918c00cc4081b2736a4b125ad3",
+              "key_id": "lattice/business-source-issuer/v1",
+              "status": "in_force",
+              "effective_from": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "root_registration_id": "workforce/host_root_registrations/lattice-root-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-source-registrations",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "source_registrations",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "host_issuer_key_registration",
+                "registration_id": "workforce/source_registrations/lattice-issuer-key-0001",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "0ec27a008d75c709dbe35d9b5d381eee7544e424733cd1170172db5aaeb905e91ce374edbd40724859c7237a4b7a9ec8989f65cfc524946687476c5aa82a220a"
+            }
+          }
+        ],
+        "workforce": [
+          {
+            "record_type": "employment_record",
+            "registration_id": "workforce/source_registrations/lat-reg-0001",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "id": "workforce/workforce/lat-row-0001",
+              "revision_id": "workforce/workforce/lat-rev-0001",
+              "issuer_id": "workforce/authority_charters/lat-iss-0001",
+              "registration_id": "workforce/source_registrations/lat-reg-0001",
+              "source": "workforce",
+              "namespace": "lattice.employee",
+              "key": [
+                "lattice-emp-support-lead"
+              ],
+              "Employee_ID": "lattice-emp-support-lead",
+              "person": "lattice-emp-support-lead",
+              "affiliation": "employee",
+              "Worker_Status": "active",
+              "department": "customer_support",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_timestamp": "2026-04-01T12:00:00Z",
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "status": "in_force",
+              "attributes": {}
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "workforce",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "workforce",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "existing_employment_collection": "workforce",
+                  "basis": "Existing published Workforce descriptor, extended only by this versioned synthetic source publication."
+                },
+                "record_type": "employment_record",
+                "registration_id": "workforce/source_registrations/lat-reg-0001",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "637220edd3f3887c63a4e064f054309822a3cd15aa64d141cc18a211cc2836ce56188a4737e9b8a4bd2005fe0a32312e6d8c33ecdf4cabbd39159b91e5351809"
+            }
+          }
+        ],
+        "tenant_assignments": [
+          {
+            "record_type": "business_assignment",
+            "registration_id": "workforce/source_registrations/lat-reg-0002",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "revision_id": "workforce/tenant_assignments/lat-asg-0001",
+              "attribute": "tenant_assignment",
+              "issuer_id": "workforce/authority_charters/lat-iss-0001",
+              "registration_id": "workforce/source_registrations/lat-reg-0002",
+              "subject": {
+                "namespace": "lattice.employee",
+                "key": [
+                  "lattice-emp-support-lead"
+                ]
+              },
+              "value": "tenant-east",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "id": "workforce/tenant_assignments/lat-asg-0001"
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-tenant-assignments",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "tenant_assignments",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "business_assignment",
+                "registration_id": "workforce/source_registrations/lat-reg-0002",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "38350280da121ffd22d5b176db13434c192697a1e86b8fe8056967d102defd5fd0be9b913010889aa52572518338a9322acfc165c1d5e62d155ff110a561ca0a"
+            }
+          }
+        ],
+        "tenant_domain": [
+          {
+            "record_type": "business_value_domain",
+            "registration_id": "workforce/source_registrations/lat-reg-0003",
+            "issuer_id": "workforce/authority_charters/lat-iss-0001",
+            "record": {
+              "id": "workforce/tenant_domain/lat-dom-0001",
+              "domain_ref": "workforce/tenant_domain/lat-vdm-0001",
+              "issuer_id": "workforce/authority_charters/lat-iss-0001",
+              "registration_id": "workforce/source_registrations/lat-reg-0003",
+              "revision_id": "workforce/tenant_domain/lat-dom-0001-r1",
+              "issued_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "effective_at": {
+                "tick": 0,
+                "utc": "2026-04-01T12:00:00Z"
+              },
+              "ends_at": null,
+              "sequence": 1,
+              "supersedes": null,
+              "code": "tenant-east",
+              "meaning": "Workforce support assignment to tenant tenant-east. Not customer-organization membership, session identity or AgentProfile.tenant.",
+              "closed": true
+            },
+            "detached_signature": {
+              "scope": {
+                "company": "lattice",
+                "source_design_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                "source_revision": "orchard-lattice-business-source/1",
+                "source_scope": {
+                  "company": "lattice",
+                  "source_alias": "lattice-workforce-tenant-domain",
+                  "owner_system": "workforce",
+                  "partition": "lattice-workforce",
+                  "profile": "paginated_rest",
+                  "path": "/ccx/service/customreport2/lattice/iam/Workforce",
+                  "read_handle_ref": "hr-reader",
+                  "collection": "tenant_domain",
+                  "issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "root_issuer_id": "workforce/authority_charters/lat-iss-0001",
+                  "existing_employment_collection": "workforce",
+                  "source_design_record_sha256": "a19adaa568c8dcaa117373176f0da8758e95c366cbe80a3b5a8d69bab1170b24",
+                  "basis": "Explicit versioned synthetic local source-scope choice; same already-published Workforce path and hr-reader, with exact collection selector from the frozen design. Does not assert a remote host currently exposes these collections."
+                },
+                "record_type": "business_value_domain",
+                "registration_id": "workforce/source_registrations/lat-reg-0003",
+                "issuer_id": "workforce/authority_charters/lat-iss-0001"
+              },
+              "signature_hex": "68e225df48442682afbc78e27a533ea644553d9690e56f2627a3f737e7b7fdb9f04b9bba80fe211b802583f859fb6b545d8245f03b2b61dd02cac7cea73e9900"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

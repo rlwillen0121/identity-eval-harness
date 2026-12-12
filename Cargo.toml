@@ -13,6 +13,8 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 ib-core = { path = "crates/ib-core" }
+ib-v6 = { path = "crates/ib-v6" }
+ib-posix-sem = { path = "crates/ib-posix-sem" }
 ib-accounting = { path = "crates/ib-accounting" }
 ib-providers = { path = "crates/ib-providers" }
 ib-v52-schemas = { path = "crates/ib-v52-schemas" }

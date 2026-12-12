@@ -1,0 +1,33 @@
+{
+  "scope": {
+    "issuer": "Meridian Bank entitlement authority",
+    "registration": "meridian-bank-research-entitlement/1",
+    "system": "bank-entitlements",
+    "partition": "meridian-bank",
+    "profile": "paginated_rest",
+    "path": "/research-entitlements",
+    "collection": "bank-entitlements",
+    "read_handle": "bank-entitlements-reader",
+    "namespace": "meridian.bank.entitlement",
+    "subject": "meridian-worker-1",
+    "target": "business",
+    "operation": "research room read",
+    "effective_at": 0
+  },
+  "public_key_hex": "666de0e6ec0b9b23bd03bdb77a1dcbdda6343711ae9441cbb70a2c07c53f4603",
+  "signed": {
+    "payload": {
+      "id": "meridian-bank-research-worker-1",
+      "issuer": "Meridian Bank entitlement authority",
+      "namespace": "meridian.bank.entitlement",
+      "person": "meridian-worker-1",
+      "target": "business",
+      "operation": "research room read",
+      "bank_entitlement": "active",
+      "effective_at": 0,
+      "effective_timestamp": "2026-04-01T12:00:00Z",
+      "sequence": 1
+    },
+    "signature_hex": "0c7e78c765d5a36df143fae70329dfca394ce21b7640b27e7710aae4c0621e8f7002ff4b2b835f9452b2eb9681512914dea4672a6949f876f4dec91e8620a501"
+  }
+}

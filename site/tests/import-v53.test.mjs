@@ -81,6 +81,24 @@ test('assertNoPrivateLeaks rejects local paths and private episode IDs', () => {
   assert.doesNotThrow(() => assertNoPrivateLeaks('public v53_dev_F01_R1_s00 ok', 'v53_dev', 'doc'));
 });
 
+test('assertNoPrivateLeaks sees paths and private episode IDs behind markdown and identifier punctuation', () => {
+  for (const text of [
+    '**Model:** `/Users/alice/models/x.gguf`',
+    '| model |/home/alice/x|',
+    'a,/tmp/job',
+    '</private/var/folders/job>',
+    '`C:\\Users\\alice\\x`',
+    'path:file:///tmp/job',
+    '`file:///tmp/job`',
+  ]) {
+    assert.throws(() => assertNoPrivateLeaks(text, 'v53_core', 'doc'), /local filesystem path/, text);
+  }
+  for (const text of ['ep_v53_full_F01_R1_s00', 'run-v53_core_F02_R3']) {
+    assert.throws(() => assertNoPrivateLeaks(text, 'v53_full', 'doc'), /private episode identifier/, text);
+  }
+  assert.doesNotThrow(() => assertNoPrivateLeaks('ratio 3/tmp, see docs/home/page', 'v53_core', 'doc'));
+});
+
 test('publishable schemas reject unknown and sensitive artifact fields', () => {
   assert.throws(
     () => validateV53RunSummary(sampleSummary({ provider_diagnostic: 'must stay private' })),

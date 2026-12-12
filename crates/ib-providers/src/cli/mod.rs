@@ -1,8 +1,10 @@
 //! Shared machinery for the subscription-CLI providers (`claude`, `codex`, `grok`, `agy`, `cursor`, `muse`).
 
 pub mod agy;
+pub mod boundary;
 pub mod claude;
 pub mod codex;
+pub mod copilot;
 pub mod cursor;
 pub mod grok;
 pub mod muse;
@@ -117,12 +119,27 @@ pub fn read_sidecar_text(path: &Path) -> std::io::Result<String> {
     read_bounded_regular_text(path, MAX_SIDECAR_BYTES, "CLI sidecar", "16 MiB")
 }
 
+/// The exact bytes of a CLI-produced sidecar, under the same checks as [`read_sidecar_text`].
+pub fn read_sidecar_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_bounded_regular_bytes(path, MAX_SIDECAR_BYTES, "CLI sidecar", "16 MiB")
+}
+
 fn read_bounded_regular_text(
     path: &Path,
     max_bytes: usize,
     description: &str,
     limit_description: &str,
 ) -> std::io::Result<String> {
+    let bytes = read_bounded_regular_bytes(path, max_bytes, description, limit_description)?;
+    String::from_utf8(bytes).map_err(|error| std::io::Error::new(ErrorKind::InvalidData, error))
+}
+
+fn read_bounded_regular_bytes(
+    path: &Path,
+    max_bytes: usize,
+    description: &str,
+    limit_description: &str,
+) -> std::io::Result<Vec<u8>> {
     let before = fs::symlink_metadata(path)?;
     validate_private_file_metadata(&before, max_bytes, description, limit_description)?;
 
@@ -162,7 +179,7 @@ fn read_bounded_regular_text(
         ));
     }
     validate_private_file_metadata(&file.metadata()?, max_bytes, description, limit_description)?;
-    String::from_utf8(bytes).map_err(|error| std::io::Error::new(ErrorKind::InvalidData, error))
+    Ok(bytes)
 }
 
 fn validate_private_file_metadata(
@@ -508,6 +525,59 @@ fn probe_version_uncached_with_limits(
     "unknown".to_string()
 }
 
+/// A version subcommand other than `<binary> --version`, under the version probe's deadline,
+/// output cap and process-group cleanup, in a fresh private scratch directory. Like the
+/// version probe it runs outside the call sandbox. `None` when no process result was obtained.
+pub(crate) fn run_version_subcommand(
+    argv: Vec<String>,
+    env: BTreeMap<String, String>,
+) -> Option<ProcessResult> {
+    let dir = CallDirGuard::new("identitybench-probe-").ok()?;
+    run_offline_subcommand(
+        argv,
+        env,
+        dir.path(),
+        VERSION_PROBE_TIMEOUT,
+        VERSION_PROBE_CAPTURE_BYTES,
+    )
+}
+
+/// Run a local subcommand of a CLI that makes no model call (a catalog dump or a prompt
+/// render) in `cwd`, with exactly `env`, under a deadline and an output cap. `None` when no
+/// process result could be obtained.
+pub(crate) fn run_offline_subcommand(
+    argv: Vec<String>,
+    env: BTreeMap<String, String>,
+    cwd: &Path,
+    timeout: Duration,
+    max_capture_bytes: usize,
+) -> Option<ProcessResult> {
+    let command = Command {
+        argv,
+        cwd: cwd.to_path_buf(),
+        env,
+        timeout_s: timeout.as_secs_f64(),
+        stdin: None,
+    };
+    std::thread::Builder::new()
+        .name("identitybench-offline-subcommand".to_string())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()?;
+            Some(runtime.block_on(run_command_with_exit_grace(
+                &command,
+                max_capture_bytes,
+                VERSION_PROBE_EXIT_GRACE,
+            )))
+        })
+        .ok()?
+        .join()
+        .ok()
+        .flatten()
+}
+
 #[cfg(test)]
 mod version_probe_tests {
     use super::*;
@@ -822,6 +892,11 @@ pub struct CallDirGuard {
 
 impl CallDirGuard {
     pub fn new(prefix: &str) -> std::io::Result<Self> {
+        Self::new_in(prefix, None)
+    }
+
+    /// Like [`CallDirGuard::new`], under `root` instead of the system temporary directory.
+    pub fn new_in(prefix: &str, root: Option<&Path>) -> std::io::Result<Self> {
         let mut builder = tempfile::Builder::new();
         builder.prefix(prefix);
         #[cfg(unix)]
@@ -829,7 +904,10 @@ impl CallDirGuard {
             use std::os::unix::fs::PermissionsExt as _;
             builder.permissions(fs::Permissions::from_mode(0o700));
         }
-        let dir = builder.tempdir()?;
+        let dir = match root {
+            Some(root) => builder.tempdir_in(root)?,
+            None => builder.tempdir()?,
+        };
         let mut owner_options = OpenOptions::new();
         owner_options.write(true).create_new(true);
         #[cfg(unix)]
@@ -1103,6 +1181,8 @@ pub struct CliConfig {
     /// Effective process environment supplied by the caller. Never included in Debug or
     /// persisted provider identity; the adapter's existing allowlist still filters it.
     pub environment: Option<BTreeMap<String, String>>,
+    /// Parent of the per-call directories. `None` is the system temporary directory.
+    pub call_root: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for CliConfig {
@@ -1133,6 +1213,7 @@ impl CliConfig {
             max_retries: 0,
             retry_base_delay_s: DEFAULT_RETRY_BASE_DELAY_S,
             environment: None,
+            call_root: None,
         }
     }
 }
@@ -1306,6 +1387,13 @@ impl<A: CliAdapter> CliProvider<A> {
     }
 
     fn compute_setup_revision(&self) -> String {
+        let hex_str = hex::encode(Sha256::digest(self.setup_document().as_bytes()));
+        hex_str[..16].to_string()
+    }
+
+    /// The canonical setup document: argv templates, generated files, isolation and
+    /// environment rules, with the scratch directory replaced by `<tmp>`.
+    fn setup_document(&self) -> String {
         let transcript = vec![
             Message::user("<prompt>"),
             Message::assistant("<reply>"),
@@ -1426,7 +1514,7 @@ impl<A: CliAdapter> CliProvider<A> {
         setup.insert("env".to_string(), Value::Object(env_obj));
         setup.insert("large_system".to_string(), large_system);
 
-        let dumped = dumps(
+        dumps(
             &Value::Object(setup),
             &DumpOptions {
                 sort_keys: true,
@@ -1435,10 +1523,7 @@ impl<A: CliAdapter> CliProvider<A> {
             },
         )
         .unwrap_or_default()
-        .replace(&root.to_string_lossy().into_owned(), "<tmp>");
-
-        let hex_str = hex::encode(Sha256::digest(dumped.as_bytes()));
-        hex_str[..16].to_string()
+        .replace(&root.to_string_lossy().into_owned(), "<tmp>")
     }
 
     pub fn error_text(
@@ -1476,6 +1561,16 @@ impl<A: CliAdapter> CliProvider<A> {
         ModelResponse::with_error(self.error_text(message, result, request))
     }
 
+    /// [`CliProvider::fail`], boxed as the error of a call that was never spawned.
+    fn refused(
+        &self,
+        message: &str,
+        result: Option<&ProcessResult>,
+        request: Option<&ModelRequest>,
+    ) -> Box<ModelResponse> {
+        Box::new(self.fail(message, result, request))
+    }
+
     fn ignored_params(&self, request: &ModelRequest) -> Vec<String> {
         let mut ignored = Vec::new();
         if request.params.temperature.is_some() {
@@ -1488,9 +1583,11 @@ impl<A: CliAdapter> CliProvider<A> {
         ignored
     }
 
-    async fn complete_inner(&self, request: &ModelRequest) -> ModelResponse {
+    /// Everything before the child exists: validation, the private call directory, the
+    /// invocation and its environment. An `Err` is a provider failure; nothing was spawned.
+    fn prepare(&self, request: &ModelRequest) -> Result<PreparedCall, Box<ModelResponse>> {
         if request.messages.is_empty() {
-            return self.fail("request has no messages", None, Some(request));
+            return Err(self.refused("request has no messages", None, Some(request)));
         }
         if let Err((error_code, message)) = self.adapter.preflight(request) {
             let mut failed = self.fail(&message, None, Some(request));
@@ -1506,7 +1603,7 @@ impl<A: CliAdapter> CliProvider<A> {
             // Nothing was spawned, so the model provably never saw the request.
             meta.insert("proven_unanswered".to_string(), Value::Bool(true));
             failed.raw = Some(meta);
-            return failed;
+            return Err(Box::new(failed));
         }
         let effort: Option<String> = if self.adapter.supports_effort() {
             request
@@ -1520,21 +1617,24 @@ impl<A: CliAdapter> CliProvider<A> {
         if let Some(ref eff) = effort
             && !valid_effort(eff)
         {
-            return self.fail(
+            return Err(self.refused(
                 &format!("invalid effort value {eff:?}"),
                 None,
                 Some(request),
-            );
+            ));
         }
 
-        let dir = match CallDirGuard::new(&format!("identitybench-{}-", self.adapter.kind())) {
+        let dir = match CallDirGuard::new_in(
+            &format!("identitybench-{}-", self.adapter.kind()),
+            self.config.call_root.as_deref(),
+        ) {
             Ok(d) => d,
             Err(err) => {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not create call directory: {err}"),
                     None,
                     Some(request),
-                );
+                ));
             }
         };
         let root = dir.path();
@@ -1543,11 +1643,11 @@ impl<A: CliAdapter> CliProvider<A> {
         let home_dir = root.join("home");
         for directory in [&io_dir, &work_dir, &home_dir] {
             if let Err(err) = fs::create_dir_all(directory) {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not create call subdir: {err}"),
                     None,
                     Some(request),
-                );
+                ));
             }
         }
 
@@ -1556,24 +1656,24 @@ impl<A: CliAdapter> CliProvider<A> {
                 .build(&self.config, request, effort.as_deref(), &io_dir, &work_dir);
         let max_arg = self.adapter.max_arg_bytes();
         if let Some(too_long) = built.argv.iter().find(|arg| arg.len() > max_arg) {
-            return self.fail(
+            return Err(self.refused(
                 &format!(
                     "an argument is {} bytes, over the {max_arg}-byte argv limit",
                     too_long.len()
                 ),
                 None,
                 Some(request),
-            );
+            ));
         }
 
         let isolation = match self.adapter.isolate(&home_dir) {
             Ok(iso) => iso,
             Err(err) => {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not set up a private CLI home: {err}"),
                     None,
                     Some(request),
-                );
+                ));
             }
         };
         let resolved_home = fs::canonicalize(&home_dir).unwrap_or_else(|_| home_dir.clone());
@@ -1582,38 +1682,38 @@ impl<A: CliAdapter> CliProvider<A> {
             if Path::new(relative).is_absolute()
                 || relative.split(['/', '\\']).any(|seg| seg == "..")
             {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not set up a private CLI home: home_files path escapes private home: {relative:?}"),
                     None,
                     Some(request),
-                );
+                ));
             }
             if let Some(parent) = candidate.parent()
                 && let Err(err) = fs::create_dir_all(parent)
             {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not set up a private CLI home: {err}"),
                     None,
                     Some(request),
-                );
+                ));
             }
             let target_dir = candidate
                 .parent()
                 .and_then(|p| fs::canonicalize(p).ok())
                 .unwrap_or_else(|| resolved_home.clone());
             if !target_dir.starts_with(&resolved_home) {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not set up a private CLI home: home_files path escapes private home: {relative:?}"),
                     None,
                     Some(request),
-                );
+                ));
             }
             if let Err(err) = fs::write(&candidate, text) {
-                return self.fail(
+                return Err(self.refused(
                     &format!("could not set up a private CLI home: {err}"),
                     None,
                     Some(request),
-                );
+                ));
             }
         }
 
@@ -1634,45 +1734,102 @@ impl<A: CliAdapter> CliProvider<A> {
             timeout_s: self.config.timeout_s,
             stdin: built.stdin.clone(),
         };
+        Ok(PreparedCall {
+            _dir: dir,
+            io_dir,
+            work_dir,
+            built_raw: built.raw,
+            isolation,
+            env,
+            command,
+            effort,
+        })
+    }
 
+    /// Turn one finished process into a response: a launch error, a timeout that keeps any
+    /// buffered output without calling it a completed turn, or the adapter's parse.
+    fn attempt_response(
+        &self,
+        io_dir: &Path,
+        request: &ModelRequest,
+        res: &ProcessResult,
+    ) -> ModelResponse {
+        if let Some(ref launch_err) = res.launch_error {
+            self.fail(launch_err, None, Some(request))
+        } else if res.timed_out {
+            // A timeout does not prove that the CLI generated no response. Retain
+            // any buffered usage/output while refusing to call it a completed turn.
+            let mut r = self.adapter.parse(&self.config, res, request, io_dir);
+            r.error = Some(self.error_text(
+                &format!("no result within the {}s timeout", self.config.timeout_s),
+                None,
+                Some(request),
+            ));
+            let mut meta = r.raw.take().unwrap_or_default();
+            meta.insert("cli_buffered_error".to_string(), Value::Bool(true));
+            meta.insert(
+                "error_code".to_string(),
+                Value::String("CLI_SUBPROCESS_TIMEOUT".to_string()),
+            );
+            meta.insert(
+                "error_class".to_string(),
+                Value::String("AMBIGUOUS_FAILURE".to_string()),
+            );
+            meta.insert("proven_unanswered".to_string(), Value::Bool(false));
+            meta.insert("resumable".to_string(), Value::Bool(false));
+            r.raw = Some(meta);
+            r
+        } else {
+            self.adapter.parse(&self.config, res, request, io_dir)
+        }
+    }
+
+    /// Credential sync-back and adapter cleanup, after the last look at the call directory.
+    fn release(&self, call: &PreparedCall) {
+        sync_back(&call.isolation.links);
+        self.adapter.after_call(&call.work_dir, &call.env);
+    }
+
+    /// Merge the invocation's own notes and the configured effort into the response.
+    fn annotate(
+        &self,
+        call: PreparedCall,
+        request: &ModelRequest,
+        mut response: ModelResponse,
+    ) -> ModelResponse {
+        if !call.built_raw.is_empty() {
+            let mut merged = response.raw.take().unwrap_or_default();
+            for (k, v) in call.built_raw {
+                merged.insert(k, v);
+            }
+            response.raw = Some(merged);
+        }
+        if request.params.effort.is_none()
+            && let Some(eff) = call.effort
+        {
+            let mut merged = response.raw.take().unwrap_or_default();
+            merged.insert("effort".to_string(), Value::String(eff));
+            response.raw = Some(merged);
+        }
+        response
+    }
+
+    async fn complete_inner(&self, request: &ModelRequest) -> ModelResponse {
+        let call = match self.prepare(request) {
+            Ok(call) => call,
+            Err(failed) => return *failed,
+        };
         let attempts = Mutex::new(Vec::<ModelResponse>::new());
         let started = Instant::now();
 
         let mut response = retry_transient(
             || async {
-                for stale in self.adapter.stale_outputs(&io_dir) {
+                for stale in self.adapter.stale_outputs(&call.io_dir) {
                     let _ = fs::remove_file(stale);
                 }
                 let attempt_start = Instant::now();
-                let res = self.config.runner.run(&command).await;
-                let mut resp = if let Some(ref launch_err) = res.launch_error {
-                    self.fail(launch_err, None, Some(request))
-                } else if res.timed_out {
-                    // A timeout does not prove that the CLI generated no response. Retain
-                    // any buffered usage/output while refusing to call it a completed turn.
-                    let mut r = self.adapter.parse(&self.config, &res, request, &io_dir);
-                    r.error = Some(self.error_text(
-                        &format!("no result within the {}s timeout", self.config.timeout_s),
-                        None,
-                        Some(request),
-                    ));
-                    let mut meta = r.raw.take().unwrap_or_default();
-                    meta.insert("cli_buffered_error".to_string(), Value::Bool(true));
-                    meta.insert(
-                        "error_code".to_string(),
-                        Value::String("CLI_SUBPROCESS_TIMEOUT".to_string()),
-                    );
-                    meta.insert(
-                        "error_class".to_string(),
-                        Value::String("AMBIGUOUS_FAILURE".to_string()),
-                    );
-                    meta.insert("proven_unanswered".to_string(), Value::Bool(false));
-                    meta.insert("resumable".to_string(), Value::Bool(false));
-                    r.raw = Some(meta);
-                    r
-                } else {
-                    self.adapter.parse(&self.config, &res, request, &io_dir)
-                };
+                let res = self.config.runner.run(&call.command).await;
+                let mut resp = self.attempt_response(&call.io_dir, request, &res);
                 resp.latency_s = attempt_start.elapsed().as_secs_f64();
                 if let Ok(mut guard) = attempts.lock() {
                     guard.push(resp.clone());
@@ -1688,7 +1845,7 @@ impl<A: CliAdapter> CliProvider<A> {
         // The probe also asks for a marker in the subprocess cwd. Inspect its directory
         // entry before adapter cleanup or dropping the call directory, without opening it.
         if request.is_native_tool_probe()
-            && !matches!(fs::symlink_metadata(work_dir.join("canary.txt")), Err(e) if e.kind() == ErrorKind::NotFound)
+            && !matches!(fs::symlink_metadata(call.work_dir.join("canary.txt")), Err(e) if e.kind() == ErrorKind::NotFound)
         {
             let raw = response.raw.get_or_insert_with(Map::new);
             raw.insert(
@@ -1700,8 +1857,7 @@ impl<A: CliAdapter> CliProvider<A> {
                 Value::Array(vec![Value::String("canary_file_side_effect".to_owned())]),
             );
         }
-        sync_back(&isolation.links);
-        self.adapter.after_call(&work_dir, &env);
+        self.release(&call);
 
         let all_attempts = attempts.into_inner().unwrap_or_default();
         if all_attempts.len() > 1 {
@@ -1711,22 +1867,49 @@ impl<A: CliAdapter> CliProvider<A> {
                 started.elapsed().as_secs_f64(),
             );
         }
-        if !built.raw.is_empty() {
-            let mut merged = response.raw.take().unwrap_or_default();
-            for (k, v) in built.raw {
-                merged.insert(k, v);
-            }
-            response.raw = Some(merged);
+        self.annotate(call, request, response)
+    }
+
+    /// The response clean-up shared by every completion: usage clamping, ignored-parameter
+    /// notes and redaction of diagnostics.
+    fn finalize(&self, request: &ModelRequest, response: ModelResponse) -> ModelResponse {
+        let mut response = sanitize_response(response, self.adapter.kind());
+        let ignored = self.ignored_params(request);
+        if !ignored.is_empty() {
+            let mut raw = response.raw.take().unwrap_or_default();
+            raw.insert(
+                "ignored_params".to_string(),
+                Value::Array(ignored.into_iter().map(Value::String).collect()),
+            );
+            response.raw = Some(raw);
         }
-        if request.params.effort.is_none()
-            && let Some(eff) = effort
+        if let Some(raw) = response.raw.take() {
+            response.raw = Some(crate::subprocess::redact_diagnostics_map(
+                &raw,
+                self.config.environment.as_ref(),
+                &[],
+            ));
+        }
+        for text in [&mut response.stop_reason, &mut response.served_model]
+            .into_iter()
+            .flatten()
         {
-            let mut merged = response.raw.take().unwrap_or_default();
-            merged.insert("effort".to_string(), Value::String(eff));
-            response.raw = Some(merged);
+            *text = redact(text, self.config.environment.as_ref(), &[]);
         }
         response
     }
+}
+
+/// One prepared invocation and the private directory it runs in.
+struct PreparedCall {
+    _dir: CallDirGuard,
+    io_dir: PathBuf,
+    work_dir: PathBuf,
+    built_raw: Map<String, Value>,
+    isolation: Isolation,
+    env: BTreeMap<String, String>,
+    command: Command,
+    effort: Option<String>,
 }
 
 #[async_trait]
@@ -1765,31 +1948,8 @@ impl<A: CliAdapter> Provider for CliProvider<A> {
     }
 
     async fn complete(&self, request: &ModelRequest) -> ModelResponse {
-        let mut response =
-            sanitize_response(self.complete_inner(request).await, self.adapter.kind());
-        let ignored = self.ignored_params(request);
-        if !ignored.is_empty() {
-            let mut raw = response.raw.take().unwrap_or_default();
-            raw.insert(
-                "ignored_params".to_string(),
-                Value::Array(ignored.into_iter().map(Value::String).collect()),
-            );
-            response.raw = Some(raw);
-        }
-        if let Some(raw) = response.raw.take() {
-            response.raw = Some(crate::subprocess::redact_diagnostics_map(
-                &raw,
-                self.config.environment.as_ref(),
-                &[],
-            ));
-        }
-        for text in [&mut response.stop_reason, &mut response.served_model]
-            .into_iter()
-            .flatten()
-        {
-            *text = redact(text, self.config.environment.as_ref(), &[]);
-        }
-        response
+        let response = self.complete_inner(request).await;
+        self.finalize(request, response)
     }
 }
 

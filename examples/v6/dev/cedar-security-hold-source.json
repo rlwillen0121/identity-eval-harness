@@ -1,0 +1,22 @@
+{
+  "schema": "identitybench.v6.cedar-security-hold-source.v1",
+  "scope": {
+    "issuer": "cedar-hr-security",
+    "system": "cedar-security-hold",
+    "partition": "cedar-workforce",
+    "profile": "paginated_rest",
+    "path": "/security-holds",
+    "collection": "security-holds",
+    "read_handle": "security-hold-reader"
+  },
+  "record": {
+    "id": "cedar-hold-1",
+    "person": "cedar-worker-1",
+    "issuer": "cedar-hr-security",
+    "security_hold": "active",
+    "effective_at": 0,
+    "sequence": 1,
+    "ends_at": null
+  },
+  "signature_hex": "ec1cb01a3f769de5fcde7a1fce5210acef69d4b0035ad1c313a838fde6608c36f3a246176c2703909af727ed96d4796cbf5ae8b0120a00e8bd6a522e7d694204"
+}

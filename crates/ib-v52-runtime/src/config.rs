@@ -311,6 +311,9 @@ pub fn load_pricing_v52(path: &Path) -> Result<LoadedPricingV52> {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RunConfigV52 {
+    /// Non-ranked public Dev parity only; omitted configurations retain frozen behavior.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dev_parity_service_tier: Option<String>,
     pub effort: Option<String>,
     pub temperature: Option<f64>,
     /// The model's declared context window in tokens, recorded in the probe receipt (§11.2.1).
@@ -387,11 +390,19 @@ pub fn load_run_config_v52(path: &Path) -> Result<LoadedRunConfigV52> {
         None | Some(Value::Null) => RunConfigV52::default(),
         Some(val @ Value::Object(_)) => serde_json::from_value(val.clone()).map_err(|e| {
             anyhow::anyhow!(
-                "invalid run_config ({e}); v5.2 accepts only effort, temperature and context_window_tokens (no budget, ceiling or output-token overrides)"
+                "invalid run_config ({e}); v5.3 accepts effort, temperature, context_window_tokens and the public Dev-only dev_parity_service_tier opt-in (no budget, ceiling or output-token overrides)"
             )
         })?,
         Some(_) => bail!("run_config must be a mapping"),
     };
+
+    if run_config
+        .dev_parity_service_tier
+        .as_deref()
+        .is_some_and(|tier| tier != "priority")
+    {
+        bail!("run_config.dev_parity_service_tier accepts only priority");
+    }
 
     let model_value = object
         .get_mut("model")
@@ -408,6 +419,12 @@ pub fn load_run_config_v52(path: &Path) -> Result<LoadedRunConfigV52> {
     }
     let model_spec = ModelSpec::from_json_value(Value::Object(model_value.clone()))
         .map_err(|e| anyhow::anyhow!("invalid model specification: {e}"))?;
+
+    if run_config.dev_parity_service_tier.is_some()
+        && model_spec.provider != ProviderKind::OpenaiCompatible
+    {
+        bail!("Dev parity service tier requires openai_compatible transport");
+    }
 
     let requested_output_tokens = if is_http_transport(model_spec.provider) {
         Some(explicit_model_max_output.ok_or_else(|| {
@@ -430,6 +447,12 @@ pub fn load_run_config_v52(path: &Path) -> Result<LoadedRunConfigV52> {
 
     let mut normalized = serde_json::to_value(&model_spec)?;
     if let Some(map) = normalized.as_object_mut() {
+        if let Some(tier) = &run_config.dev_parity_service_tier {
+            map.insert(
+                "dev_parity_service_tier".to_owned(),
+                Value::String(tier.clone()),
+            );
+        }
         map.insert(
             "requested_output_tokens".to_owned(),
             requested_output_tokens.map_or(Value::Null, Value::from),

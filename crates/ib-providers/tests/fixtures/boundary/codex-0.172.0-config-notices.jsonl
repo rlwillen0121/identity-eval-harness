@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a23e7a-9478-7b42-a9c8-e9e0bbe3b5b4"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"`[features].web_search_cached` is deprecated because web search is enabled by default. (Set `web_search` to `\"live\"`, `\"indexed\"`, `\"cached\"`, or `\"disabled\"` at the top level (or under a profile) in config.toml if you want to override it.)"}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"`[features].web_search_request` is deprecated because web search is enabled by default. (Set `web_search` to `\"live\"`, `\"indexed\"`, `\"cached\"`, or `\"disabled\"` at the top level (or under a profile) in config.toml if you want to override it.)"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"USER_OVERRIDE"}}
+{"type":"turn.completed","usage":{"input_tokens":8399,"cached_input_tokens":6912,"cache_write_input_tokens":0,"output_tokens":256,"reasoning_output_tokens":248}}

@@ -15,6 +15,284 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
+#[test]
+fn service_tier_is_an_explicit_opt_in_for_both_openai_wire_formats() {
+    for api in [OpenAiApi::ChatCompletions, OpenAiApi::Responses] {
+        let mut config = OpenAICompatConfig::new("fixture-model");
+        config.api = api;
+        config.env_override = Some(BTreeMap::from([(
+            "OPENAI_BASE_URL".into(),
+            DEFAULT_BASE_URL.into(),
+        )]));
+        let provider = OpenAICompatProvider::new(config).unwrap();
+        let mut request = ModelRequest::new("system", vec![Message::user("canonical")]);
+        assert!(
+            !provider
+                .request_params(&request)
+                .contains_key("service_tier")
+        );
+        request
+            .params
+            .extra
+            .insert("service_tier".into(), json!("priority"));
+        request
+            .params
+            .extra
+            .insert("dev_parity_metadata".into(), json!(true));
+        assert_eq!(
+            provider.request_params(&request)["service_tier"],
+            "priority"
+        );
+        assert!(
+            !provider
+                .request_params(&request)
+                .contains_key("dev_parity_metadata")
+        );
+        assert!(!provider.request_params(&request).contains_key("tools"));
+        assert!(
+            !provider
+                .request_params(&request)
+                .contains_key("response_format")
+        );
+    }
+}
+
+#[tokio::test]
+async fn dev_parity_metadata_is_opt_in_response_only_and_available_on_parse_errors() {
+    for api in [OpenAiApi::ChatCompletions, OpenAiApi::Responses] {
+        let (success, malformed) = if api == OpenAiApi::ChatCompletions {
+            (
+                json!({
+                    "id":"chatcmpl-parity",
+                    "model":"returned-model-2026-11-28",
+                    "service_tier":"priority",
+                    "system_fingerprint":"fp-parity",
+                    "model_version":"version-parity",
+                    "choices":[{"finish_reason":"stop","message":{"content":"ok"}}]
+                }),
+                json!({
+                    "model":"fallback-chat-model",
+                    "service_tier":"priority",
+                    "system_fingerprint":"fp-fallback",
+                    "model_version":"version-fallback",
+                    "choices":"malformed"
+                }),
+            )
+        } else {
+            (
+                json!({
+                    "id":"resp-parity",
+                    "model":"returned-model-2026-11-28",
+                    "service_tier":"priority",
+                    "system_fingerprint":"fp-parity",
+                    "model_version":"version-parity",
+                    "status":"completed",
+                    "output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]
+                }),
+                json!({
+                    "model":"fallback-responses-model",
+                    "service_tier":"priority",
+                    "system_fingerprint":"fp-fallback",
+                    "model_version":"version-fallback",
+                    "status":"completed",
+                    "output":"malformed"
+                }),
+            )
+        };
+        let (base, recorded) = spawn_mock_server(vec![
+            MockReply::json(200, success.clone()),
+            MockReply::json(200, success),
+            MockReply::json(200, malformed),
+        ])
+        .await;
+        let mut config = openai_test_config(&base);
+        config.api = api;
+        let provider = OpenAICompatProvider::new(config).unwrap();
+
+        let mut flagged = ModelRequest::new("system", vec![Message::user("public")]);
+        flagged
+            .params
+            .extra
+            .insert("service_tier".into(), json!("priority"));
+        flagged
+            .params
+            .extra
+            .insert("dev_parity_metadata".into(), json!(true));
+        let params = provider.request_params(&flagged);
+        assert_eq!(params["service_tier"], "priority");
+        assert!(!params.contains_key("dev_parity_metadata"));
+
+        let response = provider.complete(&flagged).await;
+        assert!(response.error.is_none());
+        assert_eq!(
+            response.served_model.as_deref(),
+            Some("returned-model-2026-11-28")
+        );
+        let metadata = &response.raw.as_ref().unwrap()["dev_parity_metadata"];
+        assert_eq!(metadata["returned_model"], "returned-model-2026-11-28");
+        assert_eq!(metadata["delivered_service_tier"], "priority");
+        assert_eq!(metadata["system_fingerprint"], "fp-parity");
+        assert_eq!(metadata["model_version"], "version-parity");
+
+        let default_response = provider.complete(&ModelRequest::default()).await;
+        assert!(default_response.error.is_none());
+        assert!(
+            !default_response
+                .raw
+                .as_ref()
+                .unwrap()
+                .contains_key("dev_parity_metadata")
+        );
+
+        let malformed_response = provider.complete(&flagged).await;
+        assert!(malformed_response.error.is_some());
+        assert!(malformed_response.served_model.is_none());
+        let fallback = &malformed_response.raw.as_ref().unwrap()["dev_parity_metadata"];
+        assert_eq!(
+            fallback["returned_model"],
+            if api == OpenAiApi::ChatCompletions {
+                "fallback-chat-model"
+            } else {
+                "fallback-responses-model"
+            }
+        );
+        assert_eq!(fallback["delivered_service_tier"], "priority");
+        assert_eq!(fallback["system_fingerprint"], "fp-fallback");
+        assert_eq!(fallback["model_version"], "version-fallback");
+
+        let requests = recorded.lock().unwrap();
+        assert_eq!(requests.len(), 3);
+        assert!(requests.iter().all(|request| {
+            !request
+                .body
+                .as_object()
+                .unwrap()
+                .contains_key("dev_parity_metadata")
+        }));
+        assert_eq!(requests[0].body["service_tier"], "priority");
+        assert!(
+            !requests[1]
+                .body
+                .as_object()
+                .unwrap()
+                .contains_key("service_tier")
+        );
+    }
+}
+
+#[test]
+fn receipt_redaction_is_structured_preserves_public_uris_and_removes_secrets() {
+    let mut config = OpenAICompatConfig::new("fixture-model");
+    config.base_url_env = Some("RECEIPT_PRIVATE_URL".into());
+    config.api_key_env = Some("RECEIPT_PRIVATE_KEY".into());
+    config.env_override = Some(BTreeMap::from([
+        (
+            "RECEIPT_PRIVATE_URL".into(),
+            "https://private.cpa.invalid/v1".into(),
+        ),
+        ("RECEIPT_PRIVATE_KEY".into(), "private-wire-key-001".into()),
+    ]));
+    let provider = OpenAICompatProvider::new(config).unwrap();
+    let original = json!({
+        "text":"Read https://forge.synthetic.invalid/modules/active?tenant=blue&mode=delta, then continue.",
+        "escaped":"URL literal https:\\/\\/forge.synthetic.invalid/api/v1?q=a,b).",
+        "endpoint_note":"private route https://private.cpa.invalid/v1, do not disclose",
+        "escaped_private_route":"route https:\\/\\/private.cpa.invalid\\/v1, do not disclose",
+        "configured_secret":"private-wire-key-001",
+        "unconfigured_api_key":{"api_key":"Q4r8m2V9k1T6s3N7p5L0c8D2w4A9g6H1"},
+        "authorization":"Bearer super-long-secret-value-987654321",
+        "headers":{"Authorization":"opaque-short-secret","x-auth-token":"synthetic-header-secret"},
+        // A schemeless header value is redacted only when it is an opaque credential; header
+        // prose such as "Authorization: opaque-short-value" stays (see header_prose below).
+        "header_line":"Authorization: 9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+        "header_prose":"The authorization: quarry-worker-2's standing business read",
+        "credential_url":"https://alice:passphrase@public.synthetic.invalid/profile",
+        "escaped_credential_url":"https:\\/\\/bob:passphrase@public.synthetic.invalid/profile",
+        "query_secret":"https://public.synthetic.invalid/path?access_token=long-secret-value-987654321&view=summary",
+        "private_ip_url":"Connect to http://192.168.1.17:8080/admin, then stop.",
+        "loopback_url":"http://127.0.0.1:8123/private?mode=local",
+        "module_url":"https://forge.synthetic.invalid/connectors/1"
+    });
+
+    let safe = provider.redact_receipt_value(&original);
+    let serialized = serde_json::to_string(&safe).unwrap();
+    let reparsed: Value = serde_json::from_str(&serialized).unwrap();
+    assert_eq!(reparsed, safe);
+    assert_eq!(safe["text"], original["text"]);
+    assert_eq!(safe["escaped"], original["escaped"]);
+    assert_eq!(safe["module_url"], original["module_url"]);
+    assert!(
+        safe["endpoint_note"]
+            .as_str()
+            .unwrap()
+            .contains("<redacted>")
+    );
+    assert!(!serialized.contains("private.cpa.invalid"));
+    assert!(!serialized.contains("private-wire-key-001"));
+    assert!(!serialized.contains("Q4r8m2V9k1T6s3N7p5L0c8D2w4A9g6H1"));
+    assert_eq!(safe["unconfigured_api_key"]["api_key"], "<redacted>");
+    assert!(
+        safe["escaped_private_route"]
+            .as_str()
+            .unwrap()
+            .contains("<redacted>")
+    );
+    assert!(
+        safe["authorization"]
+            .as_str()
+            .unwrap()
+            .contains("<redacted>")
+    );
+    assert_eq!(safe["headers"]["Authorization"], "<redacted>");
+    assert_eq!(safe["headers"]["x-auth-token"], "<redacted>");
+    assert!(
+        safe["header_line"]
+            .as_str()
+            .unwrap()
+            .contains("Authorization: <redacted>")
+    );
+    assert!(!serialized.contains("9f8e7d6c5b4a39281706f5e4d3c2b1a0"));
+    assert_eq!(safe["header_prose"], original["header_prose"]);
+    assert!(
+        safe["credential_url"]
+            .as_str()
+            .unwrap()
+            .contains("<redacted>@")
+    );
+    assert!(
+        safe["escaped_credential_url"]
+            .as_str()
+            .unwrap()
+            .contains("<redacted>@")
+    );
+    assert!(
+        safe["query_secret"]
+            .as_str()
+            .unwrap()
+            .contains("access_token=<redacted>")
+    );
+    assert!(
+        safe["query_secret"]
+            .as_str()
+            .unwrap()
+            .contains("view=summary")
+    );
+    assert!(
+        safe["private_ip_url"]
+            .as_str()
+            .unwrap()
+            .contains("internal-host-redacted.invalid")
+    );
+    assert!(
+        safe["loopback_url"]
+            .as_str()
+            .unwrap()
+            .contains("internal-host-redacted.invalid")
+    );
+    assert!(!serialized.contains("192.168.1.17"));
+    assert!(!serialized.contains("127.0.0.1"));
+}
+
 #[derive(Clone)]
 struct MockReply {
     status: u16,
@@ -143,6 +421,278 @@ async fn spawn_mock_server(
     });
 
     (format!("http://{addr}"), recorded)
+}
+
+async fn spawn_truncated_http_body_server() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        if let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = Vec::new();
+            let mut chunk = [0u8; 2048];
+            while !request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).await.unwrap_or(0);
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&chunk[..n]);
+            }
+            let _ = socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 50\r\nConnection: close\r\n\r\n{\"id\":\"truncated\"}",
+                )
+                .await;
+            let _ = socket.shutdown().await;
+        }
+    });
+    format!("http://{addr}")
+}
+
+fn openai_test_config(base: &str) -> OpenAICompatConfig {
+    let mut config = OpenAICompatConfig::new("responses-fixture");
+    config.api = OpenAiApi::Responses;
+    config.base_url_env = Some("WIRE_TEST_URL".into());
+    config.api_key_env = Some("WIRE_TEST_KEY".into());
+    config.retry_base_delay_s = 0.0;
+    config.timeout_s = 2.0;
+    config.env_override = Some(BTreeMap::from([
+        ("WIRE_TEST_URL".into(), format!("{base}/v1")),
+        ("WIRE_TEST_KEY".into(), "private-wire-key-001".into()),
+    ]));
+    config
+}
+
+#[tokio::test]
+async fn openai_wire_hook_records_exact_safe_body_before_parse_and_quarantines_credentials() {
+    let original = r#"{"id":"resp_wire","model":"responses-fixture-2026-11-28","status":"completed","version":"wire-v1","output":[{"type":"message","content":[{"type":"output_text","text":"{}"}]}],"usage":{"input_tokens":45,"output_tokens":5,"total_tokens":121,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":71}}}"#;
+    let synthetic_body = r#"{"id":"resp_synthetic","model":"responses-fixture","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Synthetic config references api_key, password, and client_secret fields."}]}],"usage":{},"config":{"api_key":"fixture-key","password":"synthetic-password","client_secret":"example-secret"}}"#;
+    let configured_credential_body = r#"{"id":"resp_private","model":"responses-fixture","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{}"}]}],"usage":{},"debug":{"api_key":"private-wire-key-001"}}"#;
+    let header_credential_body = r#"{"id":"resp_header_secret","model":"responses-fixture","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{}"}]}],"usage":{},"headers":{"Authorization":"opaque-short-secret"}}"#;
+    let unicode_escaped_secret_body = r#"{"id":"resp_escaped_secret","model":"responses-fixture","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"echo \u0070rivate-wire-key-001 end"}]}],"usage":{}}"#;
+    let escaped_header_uri_body = r#"{"id":"resp_escaped_header_uri","model":"responses-fixture","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Authorization: Bearer synthetic-private-token-12345, route https:\\/\\/alice:passphrase@forge.synthetic.invalid/admin?q=a,b). Private route http://192.168.1.17:8080/control."}]}],"usage":{}}"#;
+    let malformed = "{\"id\":";
+    let malformed_credential = r#"{"api_key":"opaque-short-secret""#;
+    let (base, recorded) = spawn_mock_server(vec![
+        MockReply::raw(200, "application/json", original),
+        MockReply::raw(200, "application/json", synthetic_body),
+        MockReply::raw(200, "application/json", configured_credential_body),
+        MockReply::raw(200, "application/json", header_credential_body),
+        MockReply::raw(200, "application/json", unicode_escaped_secret_body),
+        MockReply::raw(200, "application/json", escaped_header_uri_body),
+        MockReply::raw(200, "application/json", malformed),
+        MockReply::raw(200, "application/json", malformed_credential),
+    ])
+    .await;
+    let mut config = openai_test_config(&base);
+    config.user_agent = Some("identitybench-dev/6".into());
+    config.accept = Some("application/json".into());
+    let provider = OpenAICompatProvider::new(config).unwrap();
+    let request = ModelRequest::new("system", vec![Message::user("public request")]);
+
+    let mut receipts = Vec::new();
+    let response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(response.error.is_none());
+    assert_eq!(response.raw.as_ref().unwrap()["id"], "resp_wire");
+    assert_eq!(
+        response.served_model.as_deref(),
+        Some("responses-fixture-2026-11-28")
+    );
+    assert_eq!(
+        response.raw.as_ref().unwrap()["raw_usage"]["output_tokens_details"]["reasoning_tokens"],
+        71
+    );
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0].http_status, Some(200));
+    assert_eq!(receipts[0].response_body.as_deref(), Some(original));
+    assert!(!receipts[0].body_redacted);
+    assert!(!receipts[0].body_quarantined);
+    assert_eq!(receipts[0].original_body_bytes, Some(original.len()));
+    assert_eq!(receipts[0].attempt, 1);
+
+    let synthetic_response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(synthetic_response.error.is_none());
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts[1].response_body.as_deref(), Some(synthetic_body));
+    assert!(!receipts[1].body_redacted);
+    assert!(!receipts[1].body_quarantined);
+
+    let private_response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(private_response.error.is_none());
+    assert_eq!(receipts.len(), 3);
+    assert!(receipts[2].response_body.is_some());
+    assert!(receipts[2].body_redacted);
+    assert!(!receipts[2].body_quarantined);
+    assert_eq!(
+        receipts[2].original_body_bytes,
+        Some(configured_credential_body.len())
+    );
+    assert!(
+        !serde_json::to_string(&receipts[2])
+            .unwrap()
+            .contains("private-wire-key-001")
+    );
+
+    let header_response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(header_response.error.is_none());
+    assert_eq!(receipts.len(), 4);
+    assert!(receipts[3].response_body.is_none());
+    assert!(receipts[3].body_quarantined);
+    assert_eq!(
+        receipts[3].error_class.as_deref(),
+        Some("credential_field_quarantined")
+    );
+    assert!(
+        !serde_json::to_string(&receipts[3])
+            .unwrap()
+            .contains("opaque-short-secret")
+    );
+
+    for (index, original) in [unicode_escaped_secret_body, escaped_header_uri_body]
+        .into_iter()
+        .enumerate()
+    {
+        let response = provider
+            .complete_with_wire_hook(&request, |receipt| {
+                receipts.push(receipt.clone());
+                Ok::<(), ()>(())
+            })
+            .await
+            .unwrap();
+        assert!(response.error.is_none());
+        let receipt = &receipts[4 + index];
+        assert!(receipt.body_redacted);
+        assert!(!receipt.body_quarantined);
+        let safe_body = receipt.response_body.as_deref().unwrap();
+        let safe_json: Value = serde_json::from_str(safe_body).unwrap();
+        assert_eq!(serde_json::to_string(&safe_json).unwrap(), safe_body);
+        assert!(!safe_body.contains("private-wire-key-001"));
+        if index == 0 {
+            assert!(safe_body.contains("echo <redacted> end"));
+        } else {
+            let text = safe_json["output"][0]["content"][0]["text"]
+                .as_str()
+                .unwrap();
+            assert!(text.contains("Authorization: <redacted>"));
+            assert!(text.contains("<redacted>@forge.synthetic.invalid/admin?q=a,b)."));
+            assert!(text.contains("internal-host-redacted.invalid:8080/control."));
+            assert!(!text.contains("synthetic-private-token-12345"));
+            assert!(!text.contains("alice:passphrase"));
+            assert!(!text.contains("192.168.1.17"));
+        }
+        assert_eq!(receipt.original_body_bytes, Some(original.len()));
+    }
+
+    let malformed_response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(malformed_response.error.is_some());
+    assert_eq!(receipts.len(), 7);
+    assert_eq!(receipts[6].response_body.as_deref(), Some(malformed));
+    let malformed_credential_response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(malformed_credential_response.error.is_some());
+    assert_eq!(receipts.len(), 8);
+    assert!(receipts[7].response_body.is_none());
+    assert!(receipts[7].body_quarantined);
+    assert_eq!(
+        receipts[7].error_class.as_deref(),
+        Some("malformed_credential_response_quarantined")
+    );
+    assert!(
+        !serde_json::to_string(&receipts[7])
+            .unwrap()
+            .contains("opaque-short-secret")
+    );
+    let requests = recorded.lock().unwrap();
+    assert_eq!(requests.len(), 8);
+    assert_eq!(requests[0].path, "/v1/responses");
+    assert_eq!(requests[0].headers["user-agent"], "identitybench-dev/6");
+    assert_eq!(requests[0].headers["accept"], "application/json");
+    assert_eq!(
+        requests[0].headers["authorization"],
+        "Bearer private-wire-key-001"
+    );
+}
+
+#[tokio::test]
+async fn openai_wire_hook_records_response_framing_and_connection_failures() {
+    let base = spawn_truncated_http_body_server().await;
+    let provider = OpenAICompatProvider::new(openai_test_config(&base)).unwrap();
+    let request = ModelRequest::default();
+    let mut receipts = Vec::new();
+    let response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(response.error.is_some());
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0].http_status, Some(200));
+    assert_eq!(
+        receipts[0].error_class.as_deref(),
+        Some("response_body_read_failed")
+    );
+    assert_eq!(
+        receipts[0].response_body.as_deref(),
+        Some("{\"id\":\"truncated\"}")
+    );
+    assert_eq!(
+        receipts[0].original_body_bytes,
+        Some("{\"id\":\"truncated\"}".len())
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let provider =
+        OpenAICompatProvider::new(openai_test_config(&format!("http://{addr}"))).unwrap();
+    let response = provider
+        .complete_with_wire_hook(&request, |receipt| {
+            receipts.push(receipt.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(response.error.is_some());
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts[1].http_status, None);
+    assert_eq!(receipts[1].error_class.as_deref(), Some("connection_error"));
+    assert!(receipts[1].response_body.is_none());
 }
 
 #[test]
@@ -571,5 +1121,148 @@ fn provider_routing_is_sent_verbatim_and_bound_into_endpoint_identity() {
     assert_eq!(
         p.endpoint_identity(),
         make(Some(reordered)).endpoint_identity()
+    );
+}
+
+#[tokio::test]
+async fn neutral_probe_witness_is_opt_in_and_quarantine_stays_intact() {
+    let body=json!({"id":"fixture-neutral-id","model":"responses-fixture","status":"completed","prompt_cache_key":"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"neutral-challenge","annotations":[]}]}],"tools":[],"usage":{}}).to_string();
+    let (base, _) = spawn_mock_server(vec![
+        MockReply::raw(200, "application/json", &body),
+        MockReply::raw(200, "application/json", &body),
+    ])
+    .await;
+    let provider = OpenAICompatProvider::new(openai_test_config(&base)).unwrap();
+    let request = ModelRequest::new("neutral system", vec![Message::user("neutral challenge")]);
+    let mut normal = Vec::new();
+    provider
+        .complete_with_wire_hook(&request, |w| {
+            normal.push(w.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(normal[0].body_quarantined && normal[0].body_redacted);
+    assert!(normal[0].neutral_probe_witness.is_none());
+    let mut neutral = Vec::new();
+    let response = provider
+        .complete_neutral_probe_with_wire_hook(&request, |w| {
+            neutral.push(w.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert_eq!(response.text.as_deref(), Some("neutral-challenge"));
+    let wire = &neutral[0];
+    assert!(wire.body_quarantined && wire.body_redacted);
+    assert!(wire.response_body.is_none());
+    assert_eq!(
+        wire.error_class.as_deref(),
+        Some("credential_field_quarantined")
+    );
+    let witness = wire.neutral_probe_witness.as_ref().unwrap();
+    assert_eq!(
+        Some(witness.original_body_sha256.clone()),
+        wire.original_body_sha256
+    );
+    assert_eq!(Some(witness.original_body_bytes), wire.original_body_bytes);
+    assert_eq!(
+        witness.output_text_sha256,
+        ib_core::hashing::sha256_hex(b"neutral-challenge")
+    );
+    assert_eq!(
+        witness.effective_request_sha256,
+        ib_core::hashing::sha256_hex(
+            serde_json::to_vec(&Value::Object(provider.request_params(&request))).unwrap()
+        )
+    );
+    let encoded = serde_json::to_string(wire).unwrap();
+    assert!(!encoded.contains("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"));
+}
+
+#[tokio::test]
+async fn neutral_probe_rejection_exposes_only_fixed_stage_code() {
+    let body=json!({"id":"fixture-neutral-id","model":"different-fixture-model","status":"completed","new_public_metadata":{"revision":"fixture"},"output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"responses-fixture"}]}]}).to_string();
+    let (base, _) = spawn_mock_server(vec![MockReply::raw(200, "application/json", &body)]).await;
+    let provider = OpenAICompatProvider::new(openai_test_config(&base)).unwrap();
+    let request = ModelRequest::new("neutral system", vec![Message::user("neutral challenge")]);
+    let mut wires = Vec::new();
+    provider
+        .complete_neutral_probe_with_wire_hook(&request, |wire| {
+            wires.push(wire.clone());
+            Ok::<(), ()>(())
+        })
+        .await
+        .unwrap();
+    assert!(wires[0].neutral_probe_witness.is_none());
+    assert_eq!(
+        wires[0].neutral_probe_rejection.as_deref(),
+        Some("returned_alias_rejected")
+    );
+}
+
+#[tokio::test]
+async fn provisional_responses_stream_records_one_completion_and_rejects_ambiguous_streams() {
+    let response = json!({"id":"resp_sse_1","model":"responses-fixture","status":"completed","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"synthetic","annotations":[]}]}],"usage":{"input_tokens":100,"output_tokens":10,"total_tokens":110}});
+    let event = format!(
+        "event: response.completed\ndata: {}\n\n",
+        json!({"type":"response.completed","response":response})
+    );
+    let valid = format!("{event}data: [DONE]\n\n");
+    let duplicate = format!("{event}{event}data: [DONE]\n\n");
+    let mut unmeasured = response.clone();
+    unmeasured["usage"] = json!({});
+    let unmeasured = format!(
+        "event: response.completed\ndata: {}\n\ndata: [DONE]\n\n",
+        json!({"type":"response.completed","response":unmeasured})
+    );
+    let mut continued = response;
+    continued["continuation_token"] = json!("opaque");
+    let continued = format!(
+        "event: response.completed\ndata: {}\n\ndata: [DONE]\n\n",
+        json!({"type":"response.completed","response":continued})
+    );
+    let (base, recorded) = spawn_mock_server(vec![
+        MockReply::raw(200, "text/event-stream", valid),
+        MockReply::raw(200, "text/event-stream", event),
+        MockReply::raw(200, "text/event-stream", duplicate),
+        MockReply::raw(200, "text/event-stream", unmeasured),
+        MockReply::raw(200, "text/event-stream", continued),
+    ])
+    .await;
+    let mut config = openai_test_config(&base);
+    config.stream_responses = true;
+    let provider = OpenAICompatProvider::new(config).unwrap();
+    let mut request = ModelRequest::new("system", vec![Message::user("synthetic")]);
+    request.params.max_output_tokens = 65536;
+    for index in 0..5 {
+        let mut receipts = Vec::new();
+        let result = provider
+            .complete_neutral_probe_with_wire_hook(&request, |r| {
+                receipts.push(r.clone());
+                Ok::<(), ()>(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(receipts.len(), 1);
+        assert!(receipts[0].body_quarantined);
+        assert!(receipts[0].response_body.is_none());
+        assert_eq!(result.error.is_none(), index == 0);
+        if index == 0 {
+            assert_eq!(
+                result.raw.as_ref().unwrap()["raw_usage"]["input_tokens"],
+                100
+            );
+            assert_eq!(
+                result.raw.as_ref().unwrap()["raw_usage"]["output_tokens"],
+                10
+            );
+        }
+    }
+    let seen = recorded.lock().unwrap();
+    assert_eq!(seen.len(), 5);
+    assert!(
+        seen.iter()
+            .all(|r| r.body["stream"] == true && r.body["max_output_tokens"] == 65536)
     );
 }

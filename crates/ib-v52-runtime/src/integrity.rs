@@ -474,6 +474,51 @@ impl ReliabilityExtensionV52 {
     }
 }
 
+/// Offline-bound selector for a public `v53_dev` continuation cohort.
+///
+/// The selector bytes bind the cohort key and exact untouched slot set. The parent boundary
+/// digest binds the frozen source-run inventory; neither object carries run responses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicDevSlotSelectionV52 {
+    pub cohort_id: String,
+    pub provider_model_alias: String,
+    pub selector_sha256: String,
+    pub source_boundary_sha256: String,
+    pub source_planned_slots: usize,
+    pub source_repeats: usize,
+    pub source_shuffle_seed: u64,
+    pub slots: Vec<String>,
+}
+
+/// Nonsecret continuation binding persisted in the manifest and run fingerprint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicDevSlotSelectionBindingV52 {
+    pub cohort_id: String,
+    pub provider_model_alias: String,
+    pub selector_sha256: String,
+    pub source_boundary_sha256: String,
+    pub source_planned_slots: usize,
+    pub source_repeats: usize,
+    pub source_shuffle_seed: u64,
+    pub selected_slots: usize,
+}
+
+impl PublicDevSlotSelectionV52 {
+    #[must_use]
+    pub fn binding(&self) -> PublicDevSlotSelectionBindingV52 {
+        PublicDevSlotSelectionBindingV52 {
+            cohort_id: self.cohort_id.clone(),
+            provider_model_alias: self.provider_model_alias.clone(),
+            selector_sha256: self.selector_sha256.clone(),
+            source_boundary_sha256: self.source_boundary_sha256.clone(),
+            source_planned_slots: self.source_planned_slots,
+            source_repeats: self.source_repeats,
+            source_shuffle_seed: self.source_shuffle_seed,
+            selected_slots: self.slots.len(),
+        }
+    }
+}
+
 /// Every input bound into the run fingerprint (§7.5).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunFingerprintInputsV52 {
@@ -501,6 +546,9 @@ pub struct RunFingerprintInputsV52 {
     /// Validity control identity; absent for ordinary runs to preserve their fingerprint bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub control: Option<RunControlV52>,
+    /// Public Dev continuation selector and frozen parent-boundary digests; absent for ordinary runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_dev_slot_selection: Option<PublicDevSlotSelectionBindingV52>,
 }
 
 impl RunFingerprintInputsV52 {

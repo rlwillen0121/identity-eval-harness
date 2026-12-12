@@ -352,6 +352,7 @@ fn create_run(root: &Path, spec: &RunSpec<'_>) -> PathBuf {
         run_phase: None,
         reliability_extension: None,
         control: spec.control,
+        public_dev_slot_selection: None,
     };
     let fingerprint = fingerprint_inputs.fingerprint();
     let control_json = spec.control.map(|value| json!(value));

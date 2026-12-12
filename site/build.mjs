@@ -6,6 +6,9 @@
  *   node site/build.mjs [--input <confirmatory.json>] [--out <out.json>] [--check]
  */
 import crypto from 'node:crypto';
+import { buildV6OperatorPreview, renderV6OperatorPreview } from './v6-preview.mjs';
+import { buildV6HistoryPreview } from './v6-history-preview.mjs';
+import { buildV6ReleaseHistory } from './v6-release-history.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -179,7 +182,7 @@ function readJsonIfExists(filePath) {
 }
 
 export function inferVendor(modelId) {
-  if (MODEL_META[modelId]?.vendor) return MODEL_META[modelId].vendor;
+  if (Object.hasOwn(MODEL_META, modelId) && MODEL_META[modelId].vendor) return MODEL_META[modelId].vendor;
   const id = String(modelId || '').toLowerCase();
   if (id.includes('claude')) return 'anthropic';
   if (id.includes('gpt') || id.startsWith('o3') || id.startsWith('o4')) return 'openai';
@@ -190,7 +193,7 @@ export function inferVendor(modelId) {
 }
 
 export function formatModelName(modelId) {
-  if (MODEL_META[modelId]?.name) return MODEL_META[modelId].name;
+  if (Object.hasOwn(MODEL_META, modelId) && MODEL_META[modelId].name) return MODEL_META[modelId].name;
   const clean = String(modelId || 'unknown').split('/').pop();
   return clean
     .split('-')
@@ -199,7 +202,8 @@ export function formatModelName(modelId) {
 }
 
 export function formatTransport(transportId) {
-  return TRANSPORT_LABELS[transportId] || String(transportId || 'unknown');
+  return (Object.hasOwn(TRANSPORT_LABELS, transportId) && TRANSPORT_LABELS[transportId])
+    || String(transportId || 'unknown');
 }
 
 export function entryIdOf(entry) {
@@ -525,8 +529,24 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
-    if (flag === '--input') args.input = argv[++i];
-    else if (flag === '--out') args.out = argv[++i];
+    if (flag === '--input') { args.input = argv[++i]; args.inputSpecified = true; }
+    else if (flag === '--out') { args.out = argv[++i]; args.outSpecified = true; }
+    else if (flag === '--v6-history-preview') {
+      args.v6HistoryPreview = argv[++i];
+      if (!args.v6HistoryPreview || args.v6HistoryPreview.startsWith('--')) throw new Error('Missing v6 history preview input');
+    }
+    else if (flag === '--v6-release-history') {
+      args.v6ReleaseHistory = argv[++i];
+      if (!args.v6ReleaseHistory || args.v6ReleaseHistory.startsWith('--')) throw new Error('Missing v6 release history input');
+    }
+    else if (flag === '--v6-operator-preview') {
+      args.v6Preview = argv[++i];
+      if (!args.v6Preview || args.v6Preview.startsWith('--')) throw new Error('Missing v6 operator preview input');
+    }
+    else if (flag === '--format') {
+      args.format = argv[++i];
+      if (!['json', 'html'].includes(args.format)) throw new Error('Invalid preview format');
+    }
     else if (flag === '--check') args.check = true;
     else if (flag === '--help' || flag === '-h') args.help = true;
     else throw new Error(`unknown argument: ${flag}`);
@@ -537,9 +557,41 @@ function parseArgs(argv) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: node site/build.mjs [--input <confirmatory.json>] [--out <out.json>] [--check]');
+    console.log('Usage: node site/build.mjs [--input <confirmatory.json>] [--out <out.json>] [--check] | --v6-operator-preview <operator-input.json> [--format json|html] | --v6-history-preview <operator-input.json> | --v6-release-history <operator-input.json>');
     return;
   }
+  if (args.v6ReleaseHistory) {
+    if (args.v6HistoryPreview || args.v6Preview || args.check || args.outSpecified || args.inputSpecified || args.format) {
+      throw new Error('V6 release history cannot be combined with other options');
+    }
+    const priorBytes = readArtifactFile(path.join(ROOT, 'reports/v6/release-manifest.json'), {
+      label: 'trusted v6 release manifest', encoding: null,
+    });
+    const prior = parseArtifactJson(priorBytes, 'trusted v6 release manifest');
+    const raw = readArtifactFile(args.v6ReleaseHistory, { label: 'v6 release history input' });
+    const input = parseArtifactJson(raw, 'v6 release history input');
+    process.stdout.write(serializeV53SiteData(buildV6ReleaseHistory(input, prior, priorBytes)));
+    return;
+  }
+  if (args.v6HistoryPreview) {
+    if (args.v6Preview || args.check || args.outSpecified || args.inputSpecified || args.format) throw new Error('History preview cannot be combined with other options');
+    const raw = readArtifactFile(args.v6HistoryPreview, { label: 'v6 history preview input' });
+    const input = parseArtifactJson(raw, 'v6 history preview input');
+    process.stdout.write(serializeV53SiteData(buildV6HistoryPreview(input)));
+    return;
+  }
+  if (args.v6Preview) {
+    if (args.check || args.outSpecified || args.inputSpecified || args.out !== path.join(__dirname, 'data/leaderboard.json')
+        || args.input !== path.join(ROOT, 'reports/v53/confirmatory.json')) {
+      throw new Error('Operator preview cannot be combined with site build options');
+    }
+    const raw = readArtifactFile(args.v6Preview, { label: 'v6 operator preview input' });
+    const input = parseArtifactJson(raw, 'v6 operator preview input');
+    const preview = buildV6OperatorPreview(input);
+    process.stdout.write(args.format === 'html' ? renderV6OperatorPreview(preview) : serializeV53SiteData(preview));
+    return;
+  }
+  if (args.format) throw new Error('Format is only available for operator previews');
   const data = buildFullSiteData({ confirmatoryPath: args.input });
   const next = serializeV53SiteData(data);
   const counts = `${data.confirmatory?.entries.length ?? 0} ranked runs on ${data.suite.scenarios} scenarios`;
