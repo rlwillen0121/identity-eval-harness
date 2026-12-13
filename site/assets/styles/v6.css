@@ -551,7 +551,6 @@ dialog p {
  .chart-resource-key {margin-top:12px}
 }
 
-/* A quiet field behind the introduction. The table and plots stay opaque. */
 :root {
   --page: light-dark(#f9fafb, #101216);
   --surface: light-dark(#fff, #171a20);
@@ -561,9 +560,6 @@ dialog p {
   --axis: light-dark(#ccd3dd, #434c59);
   --rule: light-dark(#162d491c, #dbe6ff21);
   --wash: light-dark(#2453860a, #b3cfff0c);
-}
-body {
-  background: linear-gradient(var(--surface), transparent 560px);
 }
 .hero { padding-block: clamp(28px, 3.6vw, 48px) clamp(22px, 2.8vw, 36px); }
 .full-suite-results {
@@ -577,36 +573,3 @@ body {
 .explorer-table .model-row.is-leader .rank-cell { box-shadow: inset 3px 0 var(--accent); }
 .explorer-table .score-value { font-variant-numeric: tabular-nums; }
 .version { background: var(--surface); }
-
-/* Keep the sky in the margins while the document scrolls. */
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: clamp(320px, 46vw, 720px);
-  z-index: -1;
-  pointer-events: none;
-  background:
-    url("../img/constellations.svg?v=2#moving") left top / 100% auto repeat-y,
-    radial-gradient(ellipse at left 38%, #789dff17, transparent 58%);
-  mask-image: linear-gradient(to right, #000, #0008 23%, #0001 46%, transparent 65%);
-  opacity: .42;
-}
-body::after {
-  inset: 0 0 0 auto;
-  transform: rotate(180deg);
-  background-position: left bottom -46px, left center;
-  mask-image:
-    linear-gradient(to right, #000, #0008 23%, #0001 46%, transparent 65%),
-    radial-gradient(ellipse 65% 200px at 38% calc(100% - 160px), #000b, transparent);
-}
-@media (max-width: 900px) {
-  body::before, body::after { opacity: .22; }
-}
-@media print {
-  body::before, body::after { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  body::before, body::after { background-image: url("../img/constellations.svg?v=2"); }
-}
