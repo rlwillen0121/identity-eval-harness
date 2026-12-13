@@ -210,6 +210,23 @@
         "output": 0.24
       },
       "estimated_cost_usd": 0.707894
+    },
+    "r6-2f7c9966575c947c": {
+      "model": "z-ai/glm-5.4",
+      "source": "https://openrouter.ai/z-ai/glm-5.4",
+      "tokens": {
+        "input": 5992215,
+        "cache_read": 11151168,
+        "cache_write": 100663,
+        "output": 2505493
+      },
+      "usd_per_million": {
+        "input": 1.4,
+        "cache_read": 0.26,
+        "cache_write": 1.4,
+        "output": 4.4
+      },
+      "estimated_cost_usd": 22.453502
     }
   }
 }
