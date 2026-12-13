@@ -1,5 +1,5 @@
 import { int, date } from './format.js?v=4';
-import { mount as mountFullTable } from './deep-table.js?v=5';
+import { mount as mountFullTable } from './deep-table.js?v=6';
 import { mountAnalysis } from './charts-v6/full.js?v=5';
 
 function sameStoreValue(key, left, right) {
@@ -110,7 +110,13 @@ function reveal() {
 
 // Keep the replayed ranks and evidence intact in the full download.
 export function leaderboardEntries(entries) {
-  return entries.filter(entry => entry.name !== 'GLM 5.3 Flash' || entry.reasoning_effort === 'high');
+  const hasAstraHigh = entries.some(entry =>
+    entry.model_id === 'gpt-6.2-astra' && entry.reasoning_effort === 'high');
+  return entries.filter(entry => {
+    if (entry.name === 'GLM 5.3 Flash') return entry.reasoning_effort === 'high';
+    if (hasAstraHigh && entry.model_id === 'gpt-6.2-astra') return entry.reasoning_effort !== 'xhigh';
+    return true;
+  });
 }
 
 async function boot() {
@@ -126,7 +132,7 @@ async function boot() {
   const confirmatory = { ...data.confirmatory, entries };
   const counts = data.registrations;
   document.getElementById('receipt-coverage').textContent =
-    `Of ${int(counts.total)} Deep registrations, ${int(verified.length)} passed independent replay across all 72 companies. The board shows ${int(entries.length)} runs, including only High effort for GLM 5.3 Flash. Ranks reflect all verified runs in the download. The remaining registrations include ${int(counts.void)} void, ${int(counts.incomplete)} incomplete and ${int(counts.unverified)} unverified runs.`;
+    `Of ${int(counts.total)} Deep registrations, ${int(verified.length)} passed independent replay across all 72 companies. The board shows ${int(entries.length)} runs. The download includes alternate effort levels. Ranks reflect all verified runs. The remaining registrations include ${int(counts.void)} void, ${int(counts.incomplete)} incomplete and ${int(counts.unverified)} unverified runs.`;
   function fromHash() {
     if (!location.hash.startsWith('#m=')) return null;
     try {

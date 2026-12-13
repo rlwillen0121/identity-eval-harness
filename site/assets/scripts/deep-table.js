@@ -114,11 +114,9 @@ function rowMarkup(entry, scenarios, rankLabel, expanded, mobileMetric) {
 
 export function mount(root, { entries, scenarios }, store, categories) {
   const vendors = new Map();
-  const ranks = new Map();
   for (const entry of entries) {
     const current = vendors.get(entry.vendor);
     vendors.set(entry.vendor, { label: entry.vendor_label, count: (current?.count ?? 0) + 1 });
-    ranks.set(entry.rank, (ranks.get(entry.rank) ?? 0) + 1);
   }
   const providerButtons = [...vendors]
     .sort((a, b) => a[1].label.localeCompare(b[1].label, 'en'))
@@ -181,7 +179,7 @@ export function mount(root, { entries, scenarios }, store, categories) {
           rowMarkup(
             entry,
             scenarios,
-            `${ranks.get(entry.rank) > 1 ? 'T' : ''}${int(entry.rank)}`,
+            `${entry.exact_ties > 0 ? 'T' : ''}${int(entry.rank)}`,
             selected === entry.id,
             mobileMetric,
           ),

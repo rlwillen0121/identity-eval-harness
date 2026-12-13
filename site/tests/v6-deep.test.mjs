@@ -15,6 +15,7 @@ function fields(obj, keys) {
 }
 const rate = (x) => Number.isFinite(x) && x >= 0 && x <= 1;
 test('the board and charts show only GLM 5.3 Flash High and preserve verified ranks', () => {
+  const entries = draft.confirmatory.entries.filter(e => e.model_id !== 'gpt-6.2-astra');
   const original = structuredClone(entries);
   const visible = leaderboardEntries(entries);
   const flash = entry => entry.name === 'GLM 5.3 Flash';
@@ -24,6 +25,23 @@ test('the board and charts show only GLM 5.3 Flash High and preserve verified ra
   const { models } = fullChartData({ ...draft, confirmatory: { ...draft.confirmatory, entries: visible } });
   assert.deepEqual(models.map(m => m.id), visible.map(e => e.id));
   assert.deepEqual(entries, original);
+});
+
+test('Astra 6.2 xHigh stays visible until verified High replaces it across the board and charts', () => {
+  const xhigh = entries.find(e => e.model_id === 'gpt-6.2-astra' && e.reasoning_effort === 'xhigh');
+  const high = entries.find(e => e.model_id === 'gpt-6.2-astra' && e.reasoning_effort === 'high');
+  assert.ok(high && xhigh && high.id !== xhigh.id);
+  assert.deepEqual(leaderboardEntries(entries).filter(e => e.model_id === high.model_id), [high]);
+  const other = { ...xhigh, id: 'fixture-other', model_id: 'other-model' };
+  assert.deepEqual(leaderboardEntries([xhigh, other]), [xhigh, other]);
+  for (const verified of [[xhigh, other, high], [high, other, xhigh]]) {
+    const original = structuredClone(verified);
+    const visible = leaderboardEntries(verified);
+    assert.deepEqual(visible, original.filter(e => e.id !== xhigh.id));
+    const { models } = fullChartData({ ...draft, confirmatory: { ...draft.confirmatory, entries: visible } });
+    assert.deepEqual(models.map(m => m.id), visible.map(e => e.id));
+    assert.deepEqual(verified, original);
+  }
 });
 
 test('Deep is the homepage with source, download and historical rehearsal', () => {
