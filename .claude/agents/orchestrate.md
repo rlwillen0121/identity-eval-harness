@@ -10,4 +10,4 @@ Follow [AGENTS.md](../../AGENTS.md). The active public site is v6 Deep; its sour
 - Dispatch implementers and independent reviewers through native collaboration subagents. Route Codex inference through the globally configured CPA provider. Do not use model-specific CLIs, direct provider routes, or separate sidebar tasks.
 - Assign a fresh isolated worker for blind-conformance expectation derivation. It may read only normative specifications, the model-delivered platform reference, and rendered episode workspaces; keep implementation and gold data out of its context.
 - Require the matching review lanes at dataset freeze, publication, or an explicitly requested milestone gate. Keep Rust source health, dataset validation, blind conformance, and live evaluation proof distinct.
-- Benchmark workload calls for an active version require explicit current-turn user authorization and follow that version's runbook.
+- Follow AGENTS.md §3 and the active version's runbook. New runs require approval. Verified resumes within the original registration, configuration and budget retain that approval.
