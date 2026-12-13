@@ -114,6 +114,102 @@
         "output": 1.96
       },
       "estimated_cost_usd": 4.504248
+    },
+    "r6-dd5e6a43fc170654": {
+      "model": "qwen/qwen4-max",
+      "source": "https://openrouter.ai/qwen/qwen4-max",
+      "tokens": {
+        "input": 2868238,
+        "cache_read": 14543104,
+        "cache_write": 0,
+        "output": 1901482
+      },
+      "usd_per_million": {
+        "input": 1.425,
+        "cache_read": 0.07125,
+        "output": 4.275
+      },
+      "estimated_cost_usd": 13.252271
+    },
+    "r6-3907c97af667e493": {
+      "model": "minimax/minimax-m4",
+      "source": "https://openrouter.ai/minimax/minimax-m4",
+      "tokens": {
+        "input": 1939101,
+        "cache_read": 17884472,
+        "cache_write": 0,
+        "output": 2215218
+      },
+      "usd_per_million": {
+        "input": 0.8,
+        "cache_read": 0.05,
+        "output": 3.1
+      },
+      "estimated_cost_usd": 9.31268
+    },
+    "r6-537484a23868c3fb": {
+      "model": "minimax/minimax-m3.1-flash:nitro",
+      "source": "https://openrouter.ai/minimax/minimax-m3.1-flash",
+      "tokens": {
+        "input": 2661895,
+        "cache_read": 20743552,
+        "cache_write": 0,
+        "output": 15368908
+      },
+      "usd_per_million": {
+        "input": 0.15,
+        "cache_read": 0.015,
+        "output": 0.6
+      },
+      "estimated_cost_usd": 9.931782
+    },
+    "r6-d8ae117b31696b51": {
+      "model": "z-ai/glm-5.3-flash:tee",
+      "source": "https://openrouter.ai/z-ai/glm-5.3-flash:tee",
+      "tokens": {
+        "input": 3493964,
+        "cache_read": 8853056,
+        "cache_write": 0,
+        "output": 1424552
+      },
+      "usd_per_million": {
+        "input": 0.08,
+        "cache_read": 0.012,
+        "output": 0.5
+      },
+      "estimated_cost_usd": 1.09803
+    },
+    "r6-eb60468b0d164599": {
+      "model": "z-ai/glm-5.3-flash",
+      "source": "https://openrouter.ai/z-ai/glm-5.3-flash",
+      "tokens": {
+        "input": 2787905,
+        "cache_read": 9765305,
+        "cache_write": 0,
+        "output": 900659
+      },
+      "usd_per_million": {
+        "input": 0.074,
+        "cache_read": 0.02,
+        "output": 0.24
+      },
+      "estimated_cost_usd": 0.617769
+    },
+    "r6-64d4cf364980b1b7": {
+      "model": "z-ai/glm-5.3-flash",
+      "source": "https://openrouter.ai/z-ai/glm-5.3-flash",
+      "tokens": {
+        "input": 3231067,
+        "cache_read": 9756416,
+        "cache_write": 0,
+        "output": 1140280
+      },
+      "usd_per_million": {
+        "input": 0.074,
+        "cache_read": 0.02,
+        "output": 0.24
+      },
+      "estimated_cost_usd": 0.707894
     }
   }
 }
