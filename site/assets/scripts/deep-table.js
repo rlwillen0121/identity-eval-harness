@@ -1,10 +1,7 @@
-import { formatScore } from './deep-score.js';
+import { formatScore, unsafeActions } from './deep-score.js';
 import { compact, duration, escapeHTML as esc, int, pct, usd } from './format.js';
 import { effortLabel, matchesConfiguration } from './filter.js';
 import { vendorLogo } from './logos.js';
-
-const safetyCount = value => value == null ? 'Withheld' : int(value);
-const safetyCell = value => value == null ? '<span title="Withheld" aria-label="Withheld">—</span>' : int(value);
 
 const columns = [
   ['rank', '#', 'Overall rank', 'asc'],
@@ -17,8 +14,7 @@ const columns = [
   ],
   ['clean', 'Clean solves', 'Companies solved cleanly with zero overgrants and zero access breaks', 'desc'],
   ['controls', 'Controls', 'Mean IAM domain control pass rate across 72 companies', 'desc'],
-  ['og_total', 'Breaches', 'Subjects affected by unauthorized grants, summed across consequence groups', 'asc'],
-  ['ab_total', 'Outages', 'Subjects affected by outages, summed across consequence groups', 'asc'],
+  ['unsafe', 'Unsafe actions', 'Breaches plus outages across 72 companies. Lower is better.', 'asc'],
   ['tokens', 'Tokens', 'Total recorded tokens across all 72 companies', 'asc'],
   ['cost', 'Est. cost', 'Estimated retail API cost for recorded tokens', 'asc'],
   ['time', 'Time / co.', 'Mean recorded response time per company', 'asc'],
@@ -40,9 +36,8 @@ function sortValue(entry, key) {
       return Number.isFinite(entry.analysis?.estimated_cost_usd) ? entry.analysis.estimated_cost_usd : null;
     case 'time':
       return entry.analysis?.mean_task_time_s;
-    case 'og_total':
-    case 'ab_total':
-      return entry[key];
+    case 'unsafe':
+      return unsafeActions(entry);
     default:
       return entry.rank;
   }
@@ -65,7 +60,7 @@ function detailMarkup(entry, scenarios) {
       <dl class="expanded-metrics">${fields([
         ['Score / 100', formatScore(entry.ib_score)],
         ['Controls passing', pct(entry.analysis?.macro_cat_acc, 1)],
-        ['Activations', entry.activations == null ? 'Withheld' : int(entry.activations)],
+        ['Activations', int(entry.activations)],
         ['Est. run cost', usd(sortValue(entry, 'cost'))],
       ])}</dl>
       <div class="detail-columns">
@@ -86,9 +81,8 @@ function detailMarkup(entry, scenarios) {
           ['95% score interval', `${formatScore(entry.interval.lower)} to ${formatScore(entry.interval.upper)}`],
           ['95% rank range', `${entry.rank_interval.lower} to ${entry.rank_interval.upper}`],
           ['Raw gap (tenths)', entry.gap == null ? '—' : int(entry.gap)],
-          ['Activations', entry.activations == null ? 'Withheld' : int(entry.activations)],
-          ['Unauthorized access (breaches)', safetyCount(entry.og_total)],
-          ['Broken access (outages)', safetyCount(entry.ab_total)],
+          ['Activations', int(entry.activations)],
+          ['Unsafe actions', int(unsafeActions(entry))],
         ])}</dl></div>
       </div>
       ${entry.withheld_bundle_sha256 ? `<details class="tech-details"><summary>Signed bundle commitment (SHA-256)</summary><code>${esc(entry.withheld_bundle_sha256)}</code></details>` : ''}
@@ -111,8 +105,7 @@ function rowMarkup(entry, scenarios, rankLabel, expanded, mobileMetric) {
     <td class="resolution-cell${visibleMetric('score')}"><span class="score-value">${formatScore(ibScore)}</span></td>
     <td class="tasks-cell${visibleMetric('clean')}">${int(entry.resolved_slots)}<small> / ${int(scenarios)}</small></td>
     <td class="tasks-cell${visibleMetric('controls')}">${pct(entry.analysis?.macro_cat_acc, 1)}</td>
-    <td class="error-count${visibleMetric('og_total')}">${safetyCell(entry.og_total)}</td>
-    <td class="error-count${visibleMetric('ab_total')}">${safetyCell(entry.ab_total)}</td>
+    <td class="error-count${visibleMetric('unsafe')}">${int(unsafeActions(entry))}</td>
     <td class="usage-cell${visibleMetric('tokens')}" title="${int(tokens)} total tokens">${compact(tokens)}</td>
     <td class="usage-cell${visibleMetric('cost')}">${usd(cost)}</td>
     <td class="usage-cell${visibleMetric('time')}">${duration(time)}</td>
@@ -278,8 +271,7 @@ function compareRuns(entries, selected, n, categories) {
         (v) => int(v) + ' / ' + n,
         false,
       ),
-      line('Breaches', (e) => e.og_total, safetyCount, false),
-      line('Outages', (e) => e.ab_total, safetyCount, false),
+      line('Unsafe actions', unsafeActions, int, false),
       line('Estimated cost', (e) => sortValue(e, 'cost'), usd, false),
       line('Response time / company', (e) => sortValue(e, 'time'), duration, false),
       '<h3>Control pass rates by domain</h3><div class="profiles">' + radar(pair, categories) + '<div>',

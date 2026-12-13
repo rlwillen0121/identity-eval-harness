@@ -9,3 +9,7 @@ export function scoreIndex(net) {
 export function formatScore(net) {
   return num(scoreIndex(net), 1);
 }
+
+export function unsafeActions({ og_total, ab_total }) {
+  return Number.isInteger(og_total) && Number.isInteger(ab_total) ? og_total + ab_total : null;
+}

@@ -1,12 +1,12 @@
-import { scoreIndex, formatScore } from '../deep-score.js';
+import { scoreIndex, formatScore, unsafeActions } from '../deep-score.js';
 import { int, pct } from '../format.js';
 import { chart, linear, scatter, svgCanvas, text, yAxis } from './svg.js';
 
 export function mount(root, data, store) {
   const scenarios = data.scenarios ?? data.models?.[0]?.scores?.planned_slots;
   const models = (data.models || []).filter(({ scores }) => scenarios > 0 &&
-    Number.isFinite(scores?.ib_score) && Number.isFinite(scores?.og_total) && Number.isFinite(scores?.ab_total));
-  const errors = (m) => m.scores.og_total + m.scores.ab_total;
+    Number.isFinite(scores?.ib_score) && unsafeActions(scores) !== null);
+  const errors = (m) => unsafeActions(m.scores);
   const scaleForErrors = (maximum) => {
     const rawStep = Math.max(4, maximum) / 4;
     const magnitude = 10 ** Math.floor(Math.log10(rawStep));
@@ -16,8 +16,7 @@ export function mount(root, data, store) {
     return { step, max: step * 4 };
   };
   const unit = (scenarios ?? 72) === 72 ? 'companies' : 'scenarios';
-  const note = models.length < (data.models?.length ?? 0) ? 'Runs with withheld safety totals are omitted.' : '';
-  const view = chart(root, 'Score vs. safety errors', note, store, ({ width, canvas, tip }) => {
+  const view = chart(root, 'Score vs. unsafe actions', '', store, ({ width, canvas, tip }) => {
     if (!models.length) {
       const p = document.createElement('p');
       p.className = 'status-note muted';
@@ -30,9 +29,9 @@ export function mount(root, data, store) {
     const {step, max: yMax} = scaleForErrors(maxErrors);
     const x = linear([0, 100], [plot.left + 10, plot.right - 10]);
     const y = linear([0, yMax], [plot.top + 20, plot.bottom]);
-    const svg = svgCanvas(canvas, width, 306, `Scatter plot of total safety errors across all ${unit} against IdentityBench Score. Fewer errors are higher and better scores are farther right.`);
+    const svg = svgCanvas(canvas, width, 306, `Scatter plot of total unsafe actions across all ${unit} against IdentityBench Score. Fewer unsafe actions are higher and better scores are farther right.`);
     yAxis(svg, plot, y, Array.from({length: 5}, (_, index) => step * index), int);
-    svg.append(text(plot.left, 12, `Breaches + outages across ${int(scenarios)} ${unit}`, { class: 'chart-axis-title' }));
+    svg.append(text(plot.left, 12, `Unsafe actions across ${int(scenarios)} ${unit}`, { class: 'chart-axis-title' }));
     const xTicks = width < 560 ? [0, 25, 50, 75, 100] : Array.from({ length: 11 }, (_, i) => i * 10);
     for (const v of xTicks) {
       svg.append(text(x(v), plot.bottom + 18, int(v), { 'text-anchor': 'middle', class: 'chart-tick' }));
@@ -45,11 +44,10 @@ export function mount(root, data, store) {
         y: y(errors(m)),
         color: 'var(--accent)',
         lines: [
-          ['Safety errors', int(errors(m))],
+          ['Unsafe actions', int(errors(m))],
           ['IdentityBench Score', formatScore(m.scores.ib_score)],
           ['Clean solves', `${int(Math.round((m.scores?.g_srr ?? 0) * scenarios))}/${int(scenarios)}`],
           ['Controls passing', pct(m.scores?.macro_cat_acc, 1)],
-          ['Breaches / outages', `${int(m.scores?.og_total)} / ${int(m.scores?.ab_total)}`],
         ],
       };
     });

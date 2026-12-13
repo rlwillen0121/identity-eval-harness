@@ -18,7 +18,9 @@ test('Deep is the homepage with source, download and historical rehearsal', () =
   assert.match(html, /rel="canonical" href="https:\/\/identitybench\.ai\/"/);
   assert.doesNotMatch(html + read('assets/scripts/v6.js') + read('v6-results.html'), /v5\.3|v53_full/i);
   assert.match(read('v6/index.html'), /v6-redirect\.js/);
-  assert.match(html, /v6 Deep · draft/);
+  assert.match(html, /<span class="version">v6 Deep<\/span>/);
+  assert.doesNotMatch(html, /draft|score guide|score-key/i);
+  assert.doesNotMatch(html.match(/<header class="hero">[\s\S]*?<\/header>/)[0], /break-even/i);
   assert.doesNotMatch(html, /id="lite"|#lite|v6 Lite/i);
   assert.doesNotMatch(html, /coverage statement/i);
   assert.match(html, /Provenance, receipts, and seal/);
@@ -60,14 +62,13 @@ test('only allowlisted public aggregates are present, with no per-company artifa
     fields(e.analysis, 'category_pass_rates macro_cat_acc estimated_cost_usd total_tokens mean_task_time_s' + basis);
     assert.ok(rate(e.analysis.macro_cat_acc));
     const cells = Object.entries(e.analysis.category_pass_rates);
-    assert.notEqual(cells.length, 7);
+    assert.equal(cells.length, ids.size, e.name + ' needs all eight domains');
     assert.ok(cells.every(([key, value]) => ids.has(key) && rate(value)));
     for (const x of [e.analysis.total_tokens, e.analysis.estimated_cost_usd, e.analysis.mean_task_time_s]) {
       assert.ok(x === null || (Number.isFinite(x) && x >= 0));
     }
-    assert.equal(e.og_total === null, e.ab_total === null, 'withhold the safety breakdown as a pair');
-    for (const x of [e.og_total, e.ab_total]) assert.ok(x === null || (Number.isInteger(x) && (x === 0 || x >= 3)));
-    assert.ok(e.activations === null || [0,72].includes(e.activations) || (e.activations >= 3 && e.activations <= 69));
+    for (const x of [e.og_total, e.ab_total]) assert.ok(Number.isInteger(x) && x >= 0);
+    assert.ok(Number.isInteger(e.activations) && e.activations >= e.resolved_slots && e.activations <= draft.confirmatory.scenarios);
   }
 });
 test('Deep ordering uses exact safety tenths, including negative scores and competition ties', () => {
@@ -189,5 +190,17 @@ test('every cost is present and supplemental estimates reconcile to disjoint tok
     assert.equal(total, analysis.total_tokens);
     assert.ok(Math.abs(cost / 1e6 - run.estimated_cost_usd) <= 0.00000051);
     assert.equal(analysis.estimated_cost_usd, run.estimated_cost_usd);
+  }
+});
+
+test('unsafe actions add both safety counts without coercing unavailable data to zero', async () => {
+  const { unsafeActions } = await import('../assets/scripts/deep-score.js');
+  assert.equal(unsafeActions({og_total: 0, ab_total: 0}), 0);
+  assert.equal(unsafeActions({og_total: 2, ab_total: 54}), 56);
+  assert.equal(unsafeActions({og_total: null, ab_total: 54}), null);
+  const { models } = fullChartData(draft);
+  for (const e of entries) {
+    const chart = models.find(m => m.id === e.id);
+    assert.equal(unsafeActions(chart.scores), e.og_total + e.ab_total);
   }
 });
