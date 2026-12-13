@@ -1,0 +1,119 @@
+{
+  "as_of": "2026-12-13",
+  "currency": "USD",
+  "open_weight_catalog": "https://openrouter.ai/api/v1/models",
+  "method": "Retail equivalent for recorded tokens, including retries. Use standard input rates where cache discounts are unknown. Output includes reasoning once. Exclude requests rejected before inference. Prices do not represent account charges.",
+  "runs": {
+    "r6-16f55280a1c8c4ac": {
+      "model": "gpt-6.3-astra",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "tokens": {
+        "input": 14551322,
+        "cache_read": 6413312,
+        "cache_write": 0,
+        "output": 251173
+      },
+      "usd_per_million": {
+        "input": 8,
+        "cache_read": 0.4,
+        "output": 40
+      },
+      "estimated_cost_usd": 129.022821
+    },
+    "r6-fe460f8d340ee819": {
+      "model": "gemini-4-neon",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing#gemini-4-neon",
+      "tokens": {
+        "input": 17615083,
+        "cache_read": 5217816,
+        "cache_write": 0,
+        "output": 5498517
+      },
+      "usd_per_million": {
+        "input": 3,
+        "cache_read": 0.15,
+        "output": 15
+      },
+      "estimated_cost_usd": 136.105676
+    },
+    "r6-dcea4ed6e7d4e192": {
+      "model": "claude-opus-5",
+      "source": "https://platform.claude.com/docs/en/models/opus-5/overview",
+      "tokens": {
+        "input": 2116,
+        "cache_read": 0,
+        "cache_write": 21255445,
+        "output": 2165789
+      },
+      "usd_per_million": {
+        "input": 5,
+        "cache_write": 10,
+        "output": 25
+      },
+      "estimated_cost_usd": 266.709755
+    },
+    "r6-c56935ffb6a6e322": {
+      "model": "hf:moonshotai/Kimi-K3.1-Pro",
+      "source": "https://openrouter.ai/moonshotai/kimi-k3.1-pro",
+      "tokens": {
+        "input": 3225033,
+        "cache_read": 8462336,
+        "cache_write": 0,
+        "output": 803531
+      },
+      "usd_per_million": {
+        "input": 0.253,
+        "cache_read": 0.18,
+        "output": 8.1
+      },
+      "estimated_cost_usd": 8.847755
+    },
+    "r6-e8ac154ab616b768": {
+      "model": "qwen4-35b-a3b",
+      "source": "https://openrouter.ai/qwen/qwen4-35b-a3b",
+      "tokens": {
+        "input": 1714439,
+        "cache_read": 14026112,
+        "cache_write": 0,
+        "output": 3899580
+      },
+      "usd_per_million": {
+        "input": 0.024,
+        "cache_read": 0.0012,
+        "output": 0.144
+      },
+      "estimated_cost_usd": 0.619517
+    },
+    "r6-cbb06a6ce59fa16d": {
+      "model": "hf:openai/gpt-oss-120b",
+      "source": "https://openrouter.ai/openai/gpt-oss-120b",
+      "tokens": {
+        "input": 1100494,
+        "cache_read": 7271536,
+        "cache_write": 0,
+        "output": 1012528
+      },
+      "usd_per_million": {
+        "input": 0.09,
+        "cache_read": 0.09,
+        "output": 0.36
+      },
+      "estimated_cost_usd": 1.117993
+    },
+    "r6-09bb4bc4652592f4": {
+      "model": "qwen38",
+      "source": "https://openrouter.ai/qwen/qwen3.8-27b",
+      "tokens": {
+        "input": 5919346,
+        "cache_read": 0,
+        "cache_write": 0,
+        "output": 2116881
+      },
+      "usd_per_million": {
+        "input": 0.06,
+        "output": 1.96
+      },
+      "estimated_cost_usd": 4.504248
+    }
+  }
+}

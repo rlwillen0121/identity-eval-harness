@@ -64,12 +64,13 @@ export function heatmap(root, data, store, { title, subtitle, empty, columns, ra
     const rows = models.map((model, ri) => {
       const y = top + ri * rowH;
       const rowCtl = modelRow(svg, model, { left, width: chartWidth, top: y, pitch: rowH, height: 26 });
-      const lines = columns.map((col) => [col.title, pct(rates(model)?.[col.id], 1)]);
+      const values = rates(model);
+      const lines = columns.map((col) => [col.title, Number.isFinite(values[col.id]) ? pct(values[col.id], 1) : 'No public rate']);
       const events = bindMark(rowCtl.row, model, lines, store, tip, () => markPosition(svg, root, left, y));
       rowCtl.row.addEventListener('pointerleave', events.leave);
       rowCtl.name.addEventListener('pointerenter', events.show);
       for (const [ci, col] of columns.entries()) {
-        const rate = rates(model)?.[col.id];
+        const rate = values[col.id];
         const color = heatColor(rate);
         const x = left + ci * colW + 3;
         const w = colW - 6;
@@ -77,7 +78,7 @@ export function heatmap(root, data, store, { title, subtitle, empty, columns, ra
           fill: color?.fill ?? 'var(--wash)', stroke: 'none',
           class: color ? 'chart-heat-cell' : 'chart-heat-cell chart-heat-unavailable',
           'aria-hidden': 'true' });
-        const label = text(x + w / 2, y + 17, color ? pct(rate, 0) : '—',
+        const label = text(x + w / 2, y + 17, color ? pct(rate, col.id === 'overall' ? 1 : 0) : '',
           { 'text-anchor': 'middle', class: 'chart-cell-label', 'aria-hidden': 'true' });
         if (color) label.style.fill = color.ink;
         cell.addEventListener('pointerenter', () => {
@@ -85,7 +86,8 @@ export function heatmap(root, data, store, { title, subtitle, empty, columns, ra
           const [px, py] = markPosition(svg, root, x, y);
           tip.show(tipContent(model, [lines[ci]]), px, py, model.id);
         });
-        rowCtl.row.append(cell, label);
+        rowCtl.row.append(cell);
+        if (color) rowCtl.row.append(label);
       }
       return rowCtl;
     });
@@ -96,8 +98,7 @@ export function heatmap(root, data, store, { title, subtitle, empty, columns, ra
   if (models.length) {
     const legend = document.createElement('div');
     legend.className = 'chart-legend chart-heatmap-legend';
-    const missing = models.some(model => columns.some(col => !Number.isFinite(rates(model)?.[col.id])));
-    legend.innerHTML = (missing ? '<span><i class="heatmap-unavailable-key" aria-hidden="true"></i>Withheld</span>' : '') +
+    legend.innerHTML =
       '<span class="chart-scale-key"><span>0%</span><span class="heat-scale" aria-hidden="true">' +
       ramp.map(fill => `<i style="background:${fill}"></i>`).join('') +
       '</span><span>100%</span></span>';

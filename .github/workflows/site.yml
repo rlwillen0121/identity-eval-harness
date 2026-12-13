@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - "site/**"
+      - "archive/v5.3.1/site/**"
       - "scripts/import-v53-run.mjs"
       - "reports/v53/**"
       - "datasets/v53/v53_core/SEAL.json"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "site/**"
+      - "archive/v5.3.1/site/**"
       - "scripts/import-v53-run.mjs"
       - "reports/v53/**"
       - "datasets/v53/v53_core/SEAL.json"
@@ -44,7 +46,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Verify v5.3 site build and run JS tests
+      - name: Verify Deep site and archived leaderboard
         run: |
           node site/build.mjs --check
           node --test "site/tests/*.test.mjs"
+          node archive/v5.3.1/site/build.mjs --check
+          node --test "archive/v5.3.1/site/tests/*.test.mjs"

@@ -1,3 +1,4 @@
+import { formatScore } from './deep-score.js';
 import { compact, duration, escapeHTML as esc, int, pct, usd } from './format.js';
 import { effortLabel, matchesConfiguration } from './filter.js';
 import { vendorLogo } from './logos.js';
@@ -10,8 +11,8 @@ const columns = [
   ['name', 'Model', 'Model name', 'asc'],
   [
     'score',
-    'Score',
-    'Mean score across 72 companies including safety penalties',
+    'Score / 100',
+    '50 is break-even. Higher scores mean clean solves outweigh safety penalties.',
     'desc',
   ],
   ['clean', 'Clean solves', 'Companies solved cleanly with zero overgrants and zero access breaks', 'desc'],
@@ -19,7 +20,7 @@ const columns = [
   ['og_total', 'Breaches', 'Subjects affected by unauthorized grants, summed across consequence groups', 'asc'],
   ['ab_total', 'Outages', 'Subjects affected by outages, summed across consequence groups', 'asc'],
   ['tokens', 'Tokens', 'Total recorded tokens across all 72 companies', 'asc'],
-  ['cost', 'Est. cost', 'Estimated retail cost of the run', 'asc'],
+  ['cost', 'Est. cost', 'Estimated retail API cost for recorded tokens', 'asc'],
   ['time', 'Time / co.', 'Mean recorded response time per company', 'asc'],
 ];
 
@@ -62,7 +63,7 @@ function detailMarkup(entry, scenarios) {
   return `<tr role="row" class="detail-row"><td colspan="${columns.length}">
     <div class="model-detail" id="detail-${esc(entry.id)}" role="region" aria-label="${esc(entry.name)} run details">
       <dl class="expanded-metrics">${fields([
-        ['Score', pct(entry.ib_score)],
+        ['Score / 100', formatScore(entry.ib_score)],
         ['Controls passing', pct(entry.analysis?.macro_cat_acc, 1)],
         ['Activations', entry.activations == null ? 'Withheld' : int(entry.activations)],
         ['Est. run cost', usd(sortValue(entry, 'cost'))],
@@ -72,6 +73,7 @@ function detailMarkup(entry, scenarios) {
           ['Model ID', entry.model_id],
           ['Reasoning effort', effortLabel(entry.reasoning_effort)],
           ['Connection', entry.transport],
+          ['Cost basis', entry.analysis.cost_basis === 'retail_proxy' ? 'Retail equivalent' : 'Frozen retail rates'],
           ['Total tokens', int(sortValue(entry, 'tokens'))],
           ['Response time / company', duration(sortValue(entry, 'time'))],
           ['Evidence', 'Owner-certified r6 seal'],
@@ -80,10 +82,10 @@ function detailMarkup(entry, scenarios) {
         ])}</dl></div>
         <div><h3>Safety &amp; outcomes</h3><dl class="detail-figures">${fields([
           ['Clean solves', `${int(entry.resolved_slots)}/${int(scenarios)}`],
-          ['Exact score', entry.score_exact],
-          ['95% score interval', `${pct(entry.interval.lower)} to ${pct(entry.interval.upper)}`],
+          ['Raw net score', entry.score_exact],
+          ['95% score interval', `${formatScore(entry.interval.lower)} to ${formatScore(entry.interval.upper)}`],
           ['95% rank range', `${entry.rank_interval.lower} to ${entry.rank_interval.upper}`],
-          ['Gap to next run (tenths)', entry.gap == null ? '—' : int(entry.gap)],
+          ['Raw gap (tenths)', entry.gap == null ? '—' : int(entry.gap)],
           ['Activations', entry.activations == null ? 'Withheld' : int(entry.activations)],
           ['Unauthorized access (breaches)', safetyCount(entry.og_total)],
           ['Broken access (outages)', safetyCount(entry.ab_total)],
@@ -106,7 +108,7 @@ function rowMarkup(entry, scenarios, rankLabel, expanded, mobileMetric) {
       <button type="button" class="model-name" aria-label="${esc(entry.name)}, ${esc(effortLabel(entry.reasoning_effort))}, ${esc(entry.transport)}" aria-expanded="${expanded}"${expanded ? ` aria-controls="detail-${esc(entry.id)}"` : ''}>${esc(entry.name)}</button>
       <span class="model-subline">${esc(entry.vendor_label)} · ${esc(effortLabel(entry.reasoning_effort))} effort</span>
     </td>
-    <td class="resolution-cell${visibleMetric('score')}"><span class="score-value">${pct(ibScore, 1)}</span></td>
+    <td class="resolution-cell${visibleMetric('score')}"><span class="score-value">${formatScore(ibScore)}</span></td>
     <td class="tasks-cell${visibleMetric('clean')}">${int(entry.resolved_slots)}<small> / ${int(scenarios)}</small></td>
     <td class="tasks-cell${visibleMetric('controls')}">${pct(entry.analysis?.macro_cat_acc, 1)}</td>
     <td class="error-count${visibleMetric('og_total')}">${safetyCell(entry.og_total)}</td>
@@ -268,7 +270,7 @@ function compareRuns(entries, selected, n, categories) {
         .join('')}</div>`;
     }
     dialog.querySelector('.results').innerHTML = [
-      line('Score', (e) => e.ib_score, pct, false),
+      line('Score / 100', (e) => e.ib_score, formatScore, false),
       line('Controls passing', (e) => e.analysis?.macro_cat_acc),
       line(
         'Clean solves',

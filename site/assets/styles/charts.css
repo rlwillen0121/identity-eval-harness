@@ -149,8 +149,7 @@
 .chart-cell-label.is-dark-cell { fill: var(--page); }
 .chart-heatmap-legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .heatmap-zero-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: var(--seq-1); }
-.heatmap-unavailable-key { display: inline-block; width: 14px; height: 10px; border: 1px dashed var(--muted); box-sizing: border-box; }
-.chart-heat-unavailable { stroke: var(--muted); stroke-dasharray: 2 2; }
+.chart-heat-unavailable { fill: var(--wash); }
 .chart-heat-zero { fill: var(--seq-1); }
 .chart-environments .chart-column-label { font-size: 10px; }
 .chart-scroll-cue { margin: 0 0 8px; color: var(--muted); font: 400 11px/1.4 var(--sans); }

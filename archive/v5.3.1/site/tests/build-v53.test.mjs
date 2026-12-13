@@ -19,7 +19,7 @@ test('the published retail rates match the pricing digest on every priced run', 
   const home = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const source = home.match(/href="https:\/\/github\.com\/rlwillen0121\/identity-eval-harness\/blob\/main\/(pricing\/[\w.-]+\.json)">frozen retail rates</);
   assert.ok(source, 'Method links to the published pricing snapshot');
-  const snapshot = fs.readFileSync(new URL(`../../${source[1]}`, import.meta.url));
+  const snapshot = fs.readFileSync(new URL(`../../../../${source[1]}`, import.meta.url));
   const digest = createHash('sha256').update(snapshot).digest('hex');
   const { entries } = buildFullSiteData().confirmatory;
   for (const row of entries.filter((entry) => entry.analysis?.estimated_cost_usd != null)) {
@@ -106,7 +106,7 @@ test('buildV53SiteData renders valid empty state from committed SEAL.json when n
 
 test('public site data contains only the full leaderboard and its matching seal', () => {
   const data = buildFullSiteData();
-  const report = JSON.parse(fs.readFileSync(new URL('../../reports/v53/confirmatory.json', import.meta.url)));
+  const report = JSON.parse(fs.readFileSync(new URL('../../../../reports/v53/confirmatory.json', import.meta.url)));
   assert.equal(data.suite.id, 'v53_full');
   assert.equal(data.suite.scenarios, 96);
   assert.equal(data.suite.seal_sha256, report.seal_sha256);
@@ -129,7 +129,7 @@ test('public site data contains only the full leaderboard and its matching seal'
 test('site build rejects legacy full rows until the native leaderboard is reimported', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ib-legacy-full-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const report = JSON.parse(fs.readFileSync(new URL('../../reports/v53/confirmatory.json', import.meta.url)));
+  const report = JSON.parse(fs.readFileSync(new URL('../../../../reports/v53/confirmatory.json', import.meta.url)));
   for (const row of report.entries) {
     delete row.rank;
     delete row.probe_receipt_bound;
@@ -200,7 +200,7 @@ test('buildV53SiteData preserves §9 order regardless of cost and separates unra
 test('distinct full configurations keep distinct model links when identifiers contain colons', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ib-full-ids-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const report = JSON.parse(fs.readFileSync(new URL('../../reports/v53/confirmatory.json', import.meta.url)));
+  const report = JSON.parse(fs.readFileSync(new URL('../../../../reports/v53/confirmatory.json', import.meta.url)));
   const row = report.entries[0];
   report.entries = [
     { ...row, model_id: 'model', reasoning_effort: 'high::fast' },

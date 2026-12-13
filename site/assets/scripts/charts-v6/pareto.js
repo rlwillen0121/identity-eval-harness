@@ -1,3 +1,4 @@
+import { scoreIndex, formatScore } from '../deep-score.js';
 import { compact, duration, gSrrPct, num, pct, usd } from '../format.js';
 import { chart, el, log, linear, scatter, lineObstacles, connectedPath, svgCanvas, text, ticks, yAxis } from './svg.js';
 
@@ -23,7 +24,7 @@ const METRICS = [
 ];
 
 const SCORE_METRICS = [
-  { id: 'ib_score', label: 'IdentityBench Score', tooltipLabel: (n) => `IdentityBench Score (${n} companies)`, format: (m) => pct(m.scores?.ib_score, 1) },
+  { id: 'ib_score', label: 'Score / 100', tooltipLabel: (n) => `IdentityBench Score (${n} companies)`, format: (m) => formatScore(m.scores.ib_score) },
   { id: 'g_srr', label: 'Clean solve rate', tooltipLabel: (n) => `Clean solve rate (${n} companies)`, format: (m) => gSrrPct(m.scores?.g_srr) },
   { id: 'macro_cat_acc', label: 'Control pass rate', tooltipLabel: (n) => `Controls passing across ${n} companies`, format: (m) => pct(m.scores?.macro_cat_acc, 1) },
 ];
@@ -102,8 +103,7 @@ function scoreAxis(metric, models) {
     const min = floor >= 1 ? 0.9 : floor;
     return { min, count: 4, zoomed: min > 0 };
   }
-  const min = Math.min(0, ...models.map((model) => Math.floor(2 * model.scores[metric.id]) / 2));
-  return { min, count: min < 0 ? (1 - min) * 2 : 4, zoomed: false };
+  return { min: 0, count: 4, zoomed: false };
 }
 
 function labelPlan(models, frontier, metric, width) {
@@ -167,10 +167,12 @@ export function mount(root, data, store) {
     const { domain, ticks: xTicks } = logAxis(metric, observedMin, observedMax);
     const x = log(domain, [plot.left + 8, plot.right - 8]);
     const yBounds = scoreAxis(scoreMetric, positive);
-    const y = linear([yBounds.min, 1], [plot.bottom, plot.top + 24]);
+    const indexed = scoreMetric.id === 'ib_score';
+    const ceiling = indexed ? 100 : 1;
+    const y = linear([yBounds.min, ceiling], [plot.bottom, plot.top + 24]);
     const frontier = paretoFrontier(positive, scoreMetric.id, metric.field);
     const svg = svgCanvas(canvas, width, 334, `Scatter plot of ${scoreMetric.label.toLowerCase()} across ${data.scenarios ?? 72} companies against ${metric.accessibleLabel.toLowerCase()} for ${positive.length} configurations.`);
-    yAxis(svg, plot, y, ticks(yBounds.min, 1, yBounds.count), (v) => pct(v, 0));
+    yAxis(svg, plot, y, ticks(yBounds.min, ceiling, yBounds.count), (v) => indexed ? num(v, 0) : pct(v, 0));
     if (yBounds.zoomed) notes.push(`Vertical scale starts at ${pct(yBounds.min, 0)}.`);
     showNotes();
     for (const v of xTicks) {
@@ -180,14 +182,15 @@ export function mount(root, data, store) {
       );
     }
     svg.append(text((plot.left + plot.right) / 2, 324, metric.axisLabel, { 'text-anchor': 'middle', class: 'chart-axis-title' }));
-    const frontierPoints = frontier.map((m) => ({ x: x(valueOf(m, metric.field)), y: y(m.scores[scoreMetric.id]) }));
+    const pointY = (m) => y(indexed ? scoreIndex(m.scores.ib_score) : m.scores[scoreMetric.id]);
+    const frontierPoints = frontier.map((m) => ({ x: x(valueOf(m, metric.field)), y: pointY(m) }));
     const line = el('path', { d: connectedPath(frontierPoints), class: 'chart-frontier', stroke: 'var(--accent)' });
     svg.append(line);
     const ids = new Set(frontier.map((m) => m.id));
     const points = positive.map((m) => ({
       model: m,
       x: x(valueOf(m, metric.field)),
-      y: y(m.scores[scoreMetric.id]),
+      y: pointY(m),
       color: ids.has(m.id) ? 'var(--accent)' : 'var(--ink-2)',
       opacity: ids.has(m.id) ? 1 : 0.8,
       radius: ids.has(m.id) ? 5.5 : 5,

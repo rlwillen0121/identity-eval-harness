@@ -1,3 +1,4 @@
+import { scoreIndex, formatScore } from '../deep-score.js';
 import { int, pct } from '../format.js';
 import { chart, linear, scatter, svgCanvas, text, yAxis } from './svg.js';
 
@@ -27,28 +28,25 @@ export function mount(root, data, store) {
     const plot = { left: 46, right: width - 18, top: 22, bottom: 260 };
     const maxErrors = Math.max(0, ...models.map(errors));
     const {step, max: yMax} = scaleForErrors(maxErrors);
-    const xMin = Math.min(0, ...models.map((m) => Math.floor(m.scores.ib_score * 2) / 2));
-    const xMax = 1;
-    const x = linear([xMin, xMax], [plot.left + 10, plot.right - 10]);
+    const x = linear([0, 100], [plot.left + 10, plot.right - 10]);
     const y = linear([0, yMax], [plot.top + 20, plot.bottom]);
     const svg = svgCanvas(canvas, width, 306, `Scatter plot of total safety errors across all ${unit} against IdentityBench Score. Fewer errors are higher and better scores are farther right.`);
     yAxis(svg, plot, y, Array.from({length: 5}, (_, index) => step * index), int);
     svg.append(text(plot.left, 12, `Breaches + outages across ${int(scenarios)} ${unit}`, { class: 'chart-axis-title' }));
-    const stepX = width < 560 ? 1 : 0.5;
-    const xTicks = Array.from({ length: Math.floor((xMax - xMin) / stepX) + 1 }, (_, i) => xMin + i * stepX);
+    const xTicks = width < 560 ? [0, 25, 50, 75, 100] : Array.from({ length: 11 }, (_, i) => i * 10);
     for (const v of xTicks) {
-      svg.append(text(x(v), plot.bottom + 18, pct(v, 0), { 'text-anchor': 'middle', class: 'chart-tick' }));
+      svg.append(text(x(v), plot.bottom + 18, int(v), { 'text-anchor': 'middle', class: 'chart-tick' }));
     }
-    svg.append(text((plot.left + plot.right) / 2, 298, 'IdentityBench Score', { 'text-anchor': 'middle', class: 'chart-axis-title' }));
+    svg.append(text((plot.left + plot.right) / 2, 298, 'IdentityBench Score (0–100)', { 'text-anchor': 'middle', class: 'chart-axis-title' }));
     const points = models.map((m) => {
       return {
         model: m,
-        x: x(m.scores.ib_score),
+        x: x(scoreIndex(m.scores.ib_score)),
         y: y(errors(m)),
         color: 'var(--accent)',
         lines: [
           ['Safety errors', int(errors(m))],
-          ['IdentityBench Score', pct(m.scores?.ib_score, 1)],
+          ['IdentityBench Score', formatScore(m.scores.ib_score)],
           ['Clean solves', `${int(Math.round((m.scores?.g_srr ?? 0) * scenarios))}/${int(scenarios)}`],
           ['Controls passing', pct(m.scores?.macro_cat_acc, 1)],
           ['Breaches / outages', `${int(m.scores?.og_total)} / ${int(m.scores?.ab_total)}`],

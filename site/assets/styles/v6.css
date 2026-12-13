@@ -4,7 +4,7 @@
   --comparison-color: light-dark(#875231, #e5b58b);
 }
 .hero-description {
-  max-width: 96ch;
+  max-width: 74ch;
 }
 .full-suite-results .leaderboard-controls {
   gap: 10px;
@@ -21,13 +21,14 @@
   flex: 1 1 0;
 }
 .compare {
-  color: var(--accent-ink);
-  border-color: var(--axis);
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--rule);
   font-weight: 550;
 }
 .compare:hover {
-  background: var(--wash);
-  border-color: var(--accent);
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
 }
 .model-count {
   margin: 0 4px;
@@ -542,4 +543,77 @@ dialog p {
  .chart-score-select select {width:100%;font-size:12px;padding-inline:4px}
  .chart-efficiency-switch button {padding-inline:7px}
  .chart-resource-key {margin-top:12px}
+}
+
+/* A quiet field behind the introduction. The table and plots stay opaque. */
+:root {
+  --page: light-dark(#f9fafb, #101216);
+  --surface: light-dark(#fff, #171a20);
+  --ink-2: light-dark(#47505d, #c1c8d4);
+  --muted: light-dark(#606b79, #a1abba);
+  --grid: light-dark(#e1e6ec, #2b3038);
+  --axis: light-dark(#ccd3dd, #434c59);
+  --rule: light-dark(#162d491c, #dbe6ff21);
+  --wash: light-dark(#2453860a, #b3cfff0c);
+}
+body {
+  background: radial-gradient(ellipse 64% 380px at 76% 145px, light-dark(#e6eef8, #18273c), transparent),
+    linear-gradient(var(--surface), transparent 580px);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(32px, 4.6vw, 64px) clamp(26px, 3vw, 42px);
+}
+.connections {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 -2% 0 auto;
+  width: 42%;
+  height: 100%;
+  color: light-dark(#456387, #9bbbe6);
+  mask-image: linear-gradient(90deg, transparent, #000 40%, #000 83%, transparent);
+}
+.connections path { fill: none; stroke: currentColor; stroke-width: 1; opacity: .26; }
+.connections circle { fill: currentColor; opacity: .6; }
+.connections .signal { fill: var(--accent); opacity: .88; }
+@media (prefers-reduced-motion: no-preference) {
+  .connections g { animation: drift 16s ease-in-out infinite alternate; }
+  .connections g + g { animation-duration: 21s; animation-direction: alternate-reverse; }
+  @keyframes drift {
+    from { transform: translate(-6px, 5px); }
+    to { transform: translate(9px, -6px); }
+  }
+}
+.score-key {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.score-key a { color: var(--accent-ink); font-weight: 550; white-space: nowrap; text-decoration: none; }
+.score-key a:hover { text-decoration: underline; }
+.full-suite-results {
+  box-shadow: 0 2px 4px #14294504, 0 16px 46px -20px light-dark(#223e6026, #0008);
+  border-radius: 16px;
+}
+.explorer-table th { background: color-mix(in srgb, var(--surface) 96%, var(--ink-2)); }
+.explorer-table .model-row.is-leader:not(:hover, .is-selected) {
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+.explorer-table .model-row.is-leader .rank-cell { box-shadow: inset 3px 0 var(--accent); }
+.explorer-table .score-value { font-variant-numeric: tabular-nums; }
+.version { background: var(--surface); }
+@media (max-width: 1040px) {
+  .connections { width: 31%; opacity: .75; }
+  .hero-description { max-width: 70%; }
+}
+@media (max-width: 760px) {
+  .hero-description { max-width: 100%; }
+  .hero { padding-block: 28px 22px; }
+  .connections { width: 46%; top: 0; height: 112px; opacity: .48; }
+  .score-key { font-size: 12px; margin-top: 12px; gap: 8px; }
 }

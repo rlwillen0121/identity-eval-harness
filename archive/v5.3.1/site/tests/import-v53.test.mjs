@@ -17,7 +17,7 @@ import {
   validateV53Confirmatory,
   validateV53Leaderboard,
   validateV53RunSummary,
-} from '../../scripts/import-v53-run.mjs';
+} from '../../../../scripts/import-v53-run.mjs';
 
 function sampleLeaderboard(overrides = {}) {
   return {
@@ -282,7 +282,7 @@ test('confirmatory metrics count disjoint input buckets and preserve missing usa
 });
 
 test('full analysis validates only named chart aggregates and preserves older ranked reports', () => {
-  const source = JSON.parse(fs.readFileSync(new URL('../../reports/v53/confirmatory.json', import.meta.url)));
+  const source = JSON.parse(fs.readFileSync(new URL('../../../../reports/v53/confirmatory.json', import.meta.url)));
   const report = structuredClone(source);
   const row = report.entries[0];
   const validate = () => validateV53Confirmatory(report, source.seal_sha256);

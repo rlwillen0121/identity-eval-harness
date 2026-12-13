@@ -13,11 +13,15 @@ function fields(obj, keys) {
   assert.deepEqual(Object.keys(obj).sort(), keys.split(' ').sort());
 }
 const rate = (x) => Number.isFinite(x) && x >= 0 && x <= 1;
-test('r6 Deep has a separate draft, source, download and historical rehearsal', () => {
-  assert.match(read('index.html'), /href="v6\/"/);
-  const html = read('v6/index.html');
+test('Deep is the homepage with source, download and historical rehearsal', () => {
+  const html = read('index.html');
+  assert.match(html, /rel="canonical" href="https:\/\/identitybench\.ai\/"/);
+  assert.doesNotMatch(html + read('assets/scripts/v6.js') + read('v6-results.html'), /v5\.3|v53_full/i);
+  assert.match(read('v6/index.html'), /v6-redirect\.js/);
   assert.match(html, /v6 Deep · draft/);
-  assert.match(html, /v6.0 coverage statement/);
+  assert.doesNotMatch(html, /id="lite"|#lite|v6 Lite/i);
+  assert.doesNotMatch(html, /coverage statement/i);
+  assert.match(html, /Provenance, receipts, and seal/);
   assert.match(html, /v6-results.html/);
   assert.match(html, /href="\/data\/v6-deep.json"/);
   assert.match(html, /Can AI govern enterprise identity\?/);
@@ -52,7 +56,8 @@ test('only allowlisted public aggregates are present, with no per-company artifa
     assert.equal(e.certification, 'owner_certified');
     assert.match(e.id, /^r6-[a-f0-9]{16}$/);
     assert.match(e.model_id, /^[a-zA-Z0-9._:/-]+$/);
-    fields(e.analysis, 'category_pass_rates macro_cat_acc estimated_cost_usd total_tokens mean_task_time_s');
+    const basis = e.analysis.cost_basis === 'retail_proxy' ? ' cost_basis' : '';
+    fields(e.analysis, 'category_pass_rates macro_cat_acc estimated_cost_usd total_tokens mean_task_time_s' + basis);
     assert.ok(rate(e.analysis.macro_cat_acc));
     const cells = Object.entries(e.analysis.category_pass_rates);
     assert.notEqual(cells.length, 7);
@@ -141,5 +146,48 @@ test('every published Deep run keeps its own identity and metrics across graphs'
     for (const field of ['estimated_cost_usd', 'total_tokens', 'mean_task_time_s']) {
       assert.equal(model.usage[field] ?? null, entry.analysis[field]);
     }
+  }
+});
+
+test('Deep score scale preserves order and break-even across the entire scoring range', async () => {
+  const { scoreIndex, formatScore } = await import('../assets/scripts/deep-score.js');
+  assert.deepEqual([-3, -1.5, 0, 0.5, 1].map(scoreIndex), [0, 25, 50, 75, 100]);
+  assert.equal(formatScore(null), 'n/a');
+  for (let n = -2159; n <= 720; n++) {
+    assert.ok(scoreIndex(n / 720) > scoreIndex((n - 1) / 720));
+  }
+  for (const e of entries) {
+    assert.equal(e.rank, 1 + entries.filter(x => scoreIndex(x.ib_score) > scoreIndex(e.ib_score)).length);
+    const [low, high] = [e.interval.lower, e.interval.upper].map(scoreIndex);
+    assert.ok(0 <= low && low <= high && high <= 100);
+  }
+});
+
+test('every cost is present and supplemental estimates reconcile to disjoint token buckets', () => {
+  const retail = JSON.parse(read('data/v6-retail.json'));
+  fields(retail, 'as_of currency open_weight_catalog method runs');
+  assert.equal(retail.currency, 'USD');
+  const proxies = entries.filter(e => e.analysis.cost_basis === 'retail_proxy');
+  assert.deepEqual(Object.keys(retail.runs).sort(), proxies.map(e => e.id).sort());
+  for (const entry of entries) assert.ok(Number.isFinite(entry.analysis.estimated_cost_usd) && entry.analysis.estimated_cost_usd > 0);
+  for (const {id, analysis, model_id} of proxies) {
+    const run = retail.runs[id];
+    fields(run, 'model source tokens usd_per_million estimated_cost_usd');
+    assert.equal(run.model, model_id);
+    assert.match(run.source, /^https:\/\/(developers\.openai\.com|platform\.claude\.com|ai\.google\.dev|openrouter\.ai)\//);
+    fields(run.tokens, 'input cache_read cache_write output');
+    let total = 0;
+    let cost = 0;
+    for (const [bucket, count] of Object.entries(run.tokens)) {
+      assert.ok(Number.isSafeInteger(count) && count >= 0);
+      if (!count) continue;
+      const rate = run.usd_per_million[bucket];
+      assert.ok(Number.isFinite(rate) && rate >= 0);
+      cost += count * rate;
+      total += count;
+    }
+    assert.equal(total, analysis.total_tokens);
+    assert.ok(Math.abs(cost / 1e6 - run.estimated_cost_usd) <= 0.00000051);
+    assert.equal(analysis.estimated_cost_usd, run.estimated_cost_usd);
   }
 });
