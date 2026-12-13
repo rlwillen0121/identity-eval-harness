@@ -1,5 +1,6 @@
 # Build tooling and docs live beside the site but are not part of it.
 build.mjs
+v6-verified-preview.mjs
 README.md
 wrangler.jsonc
 __pycache__
