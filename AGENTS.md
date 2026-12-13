@@ -15,7 +15,9 @@
 
 ## 3. Model routing, live spend, and secret hygiene
 
-- Run benchmark evaluations or benchmark workload provider calls only when the user explicitly authorizes them in the current turn. v5.3 and earlier are retired: do not start new runs for those versions. Follow the governing version's instructions for any active evaluation, including v6.
+- Obtain explicit user authorization before starting a new live evaluation or making standalone benchmark provider calls. Record the approved model revision, effort, route, suite and spending limits with the run. A stored configuration alone does not establish authorization. Never start evaluations for retired versions (v5.3 and earlier).
+- Approval to complete an active run carries across interruptions and turns. Resume without asking again only within that approval, under the same registration, configuration and budget. Follow the active version's recovery runbook. Verify the checkpoint or recovery chain offline, preserve completed scores and prior usage, and restart only verified incomplete work. Keep publication and independent replay requirements intact.
+- Stop on cancellation, exhausted funds, failed integrity checks or an unverifiable registration. Ask before changing scope, starting another registration or increasing spend. A pause or cancellation requested by the user takes precedence over any recovery schedule.
 - Route Codex inference, including delegated work, through the globally configured CPA provider using protected local configuration. Use native collaboration tools for delegation. Do not invoke model-specific CLIs, direct provider routes, or separate sidebar threads unless the user explicitly directs otherwise.
 - Never print, log, commit, or include in prompts or handoffs credentials, bearer or OAuth tokens, `.env` values, private endpoint URLs, or API keys.
 

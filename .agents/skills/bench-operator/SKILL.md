@@ -3,7 +3,7 @@ name: bench-operator
 description: >-
   Use for offline reproduction, validation, or report inspection of retired
   IdentityBench v5.3 artifacts. Active-version evaluations follow their own
-  runbook and require explicit current-turn authorization.
+  runbook and the authorization rules in AGENTS.md.
 ---
 
 # Archived IdentityBench Operator
@@ -12,7 +12,7 @@ The v5.3.1 native Rust harness and its published artifacts are archived under `a
 
 ## Hard rules
 
-1. A live evaluation or provider call for an active version requires explicit authorization from the user in the current turn. A prior run or stored config is not current authorization. Do not use the archived v5.3 harness for new runs.
+1. Apply AGENTS.md §3 to active versions. Obtain approval for a new run. Verified resumes under the same registration, configuration and spending limits retain the original approval. Do not use the archived v5.3 harness for new runs.
 2. Do not mutate sealed episodes, oracles, seeds, seals, or source-pinned digests. If an input or validation check fails, stop and hand the issue to the implementation owner.
 3. Never print or log credentials, `.env` contents, bearer tokens, or private endpoint URLs. Keep raw run directories, model configs, and transcripts outside the repository unless explicitly approved for publication.
 4. Route Codex inference through the globally configured CPA provider. Delegation uses native collaboration tools only.
