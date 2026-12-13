@@ -3,7 +3,7 @@
   "default_agent": "orchestrate",
   "agent": {
     "orchestrate": {
-      "description": "IdentityBench contributor coordinator. No direct source edits and no live model runs.",
+      "description": "IdentityBench v6 site and archived v5.3 coordinator. No direct source edits or live benchmark calls.",
       "mode": "primary",
       "permission": {
         "edit": "deny",
@@ -28,18 +28,20 @@
           "grep *": "allow",
           "cat *": "allow",
           "cargo test*": "allow",
+          "cd archive/v5.3.1/source && cargo test*": "allow",
           "cargo fmt*": "allow",
           "cargo clippy*": "allow",
           "cargo check*": "allow",
           "cargo build*": "allow",
           "node --test*": "allow",
-          "./target/release/identitybench v53 validate*": "allow",
-          "./target/release/identitybench v53 report*": "allow"
+          "./archive/v5.3.1/source/target/release/identitybench v53 validate*": "allow",
+          "./archive/v5.3.1/source/target/release/identitybench v53 report*": "allow",
+          "*identitybench v53 run*": "deny"
         }
       }
     },
     "implement": {
-      "description": "IdentityBench implementer. Edits named files and runs free local verification only. Never calls live models.",
+      "description": "IdentityBench implementer. Edits named files and runs focused local verification. Never calls live models.",
       "mode": "subagent",
       "permission": {
         "edit": "allow",
@@ -87,7 +89,7 @@
       }
     },
     "bench-operator": {
-      "description": "IdentityBench operator. Runs live model evaluations and reports when explicitly requested; no repo edits.",
+      "description": "Archived v5.3 operator. Offline validation and report inspection only; no new live runs or repo edits.",
       "mode": "primary",
       "permission": {
         "edit": "deny",
@@ -103,10 +105,12 @@
           "grep *": "allow",
           "cat *": "allow",
           "cargo test*": "allow",
+          "cd archive/v5.3.1/source && cargo test*": "allow",
           "cargo build*": "allow",
-          "./target/release/identitybench v53 validate*": "allow",
-          "./target/release/identitybench v53 run*": "allow",
-          "./target/release/identitybench v53 report*": "allow"
+          "cd archive/v5.3.1/source && cargo build*": "allow",
+          "./archive/v5.3.1/source/target/release/identitybench v53 validate*": "allow",
+          "./archive/v5.3.1/source/target/release/identitybench v53 report*": "allow",
+          "*identitybench v53 run*": "deny"
         }
       }
     },

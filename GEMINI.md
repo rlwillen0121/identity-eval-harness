@@ -1,11 +1,9 @@
-# IdentityBench Instructions
+# IdentityBench contributor notes
 
-Follow [AGENTS.md](AGENTS.md) for IdentityBench domain boundaries, version scope, dataset integrity, secret hygiene, and proof gates.
+- The active public board is v6 Deep under `site/`. Its source is separately pinned at `7c8695edf1b515689c28346cfa186bdada29027f`; do not import or merge that snapshot without explicit direction. The v6 specification, evaluation design, and ranked runbook are linked from the project README.
+- The native Rust v5.3.1 workspace is preserved under `archive/v5.3.1/source/`, with the historical board under `archive/v5.3.1/site/`. v5.3 and earlier are retired; preserve their seals and digests and do not start new runs for them.
+- Only run benchmark workload calls with explicit current-turn user authorization and according to the governing active version's instructions. Use protected CPA configuration for Codex inference and native collaboration tools for delegation. Preserve blind-conformance and multi-lane publication-review requirements.
+- Keep credentials, tokens, private endpoint URLs, and local environment values out of prompts, output, logs, patches, and handoffs. Preserve unrelated work and do not commit, push, merge, or deploy beyond the user's scope.
+- Report source health, offline dataset checks, site behavior, live evaluation, publication, and deployment separately. Do not change current v6 site data or filtering while maintaining the archived leaderboard.
 
-- Native Rust (`crates/`, `identitybench v53`) is the sole live benchmark harness for IdentityBench v5.3 ([`SPEC-v5.3.md`](SPEC-v5.3.md)). Versions `v1–v4` (`legacy-v1-v4`), `v4.1` + legacy Python `v5` (`legacy-v4.1`), native Rust `v5` (`legacy-v5`), `v5.1` (`legacy-v5.1`), and `v5.2` are retired, with their specifications, sealed suites, and published results preserved under [`archive/`](archive/README.md).
-- The [public leaderboard](https://identitybench.ai/) shows v6 Deep results across 72 simulated companies. The [site guide](site/README.md) links the frozen v6 source and explains the aggregate in `site/data/v6-deep.json`.
-- The [archived v5.3.1 board](archive/v5.3.1/site/) uses the 96 sealed `v53_full` scenarios. The earlier `v53_core` standings cover 48 scenarios. [v5.3.1 publication rules](docs/v531-scoring-addendum.md#full-suite-publication)
-- Keep structured NHI and AI-agent governance (`nhi_agent_governance`) exclusive to v5.3 (inherited from the archived v5.1 and v5.2). Do not add SOC/SIEM/EDR triage, firewall or network incident response, unstructured prompt-injection or jailbreak testing, or content moderation to any version.
-- Do not mutate sealed datasets or tune against held-out results; tune on `v53_dev` only. Blind conformance must derive expected outcomes from the matching normative specification, the model-delivered platform reference, and rendered episode workspaces, without implementation or gold-data access.
-- Use native collaboration subagents for delegated work and the configured global CPA provider for Codex inference. Live benchmark runs require explicit authorization in the current turn.
-- Run Rust source-health, `identitybench v53 validate --double-build`, and static-site JS checks separately and report only the proof each check establishes.
+Follow [`AGENTS.md`](AGENTS.md) for full repository policy and verification commands.

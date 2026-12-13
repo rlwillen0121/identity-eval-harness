@@ -1,9 +1,9 @@
-Follow [AGENTS.md](AGENTS.md) for IdentityBench domain boundaries, version scope, dataset integrity, model routing, secret hygiene, and proof gates.
+# IdentityBench contributor notes
 
-- Native Rust (`crates/`, `identitybench v53`) is the sole live benchmark harness for IdentityBench v5.3 ([`SPEC-v5.3.md`](SPEC-v5.3.md)). Versions `v1–v4` (`legacy-v1-v4`), `v4.1` + legacy Python `v5` (`legacy-v4.1`), native Rust `v5` (`legacy-v5`), `v5.1` (`legacy-v5.1`), and `v5.2` are retired, with their specifications, sealed suites, and published results preserved under [`archive/`](archive/README.md).
-- The [public leaderboard](https://identitybench.ai/) shows v6 Deep results across 72 simulated companies. The [site guide](site/README.md) links the frozen v6 source and explains the aggregate in `site/data/v6-deep.json`.
-- The [archived v5.3.1 board](archive/v5.3.1/site/) uses the 96 sealed `v53_full` scenarios. The earlier `v53_core` standings cover 48 scenarios. [v5.3.1 publication rules](docs/v531-scoring-addendum.md#full-suite-publication)
-- SOC/SIEM/EDR triage, firewall or network incident response, unstructured prompt-injection or jailbreak testing, and content moderation remain out of scope in every version.
-- Keep sealed datasets and frozen seeds unchanged. Tune against `v53_dev` only. Derive blind conformance expectations from normative specifications, the model-delivered platform reference, and rendered episode workspaces without implementation or gold-data access.
-- Use native collaboration subagents for delegated work and route Codex inference through the configured global CPA provider. Run live model evaluations only with explicit current-turn authorization.
-- Verify Rust source health (`cargo test --workspace --locked`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked`) and the applicable Rust validation gates (`identitybench v53 validate --suite <suite> --double-build`). Do not conflate source health with conformance, live evaluation, or publication proof.
+- The active public board is v6 Deep under `site/`. Its source is separately pinned at `7c8695edf1b515689c28346cfa186bdada29027f`; do not import or merge that snapshot into this checkout without explicit direction. The v6 specification, evaluation design, and ranked runbook are linked from the project README.
+- The native Rust v5.3.1 harness and its historical public artifacts are under `archive/v5.3.1/source/`; its static leaderboard is under `archive/v5.3.1/site/`. v5.3 and earlier generations are retired. Preserve their sealed files and digests. Do not start new runs for those versions.
+- Run benchmark workload calls only with explicit current-turn user authorization and under the governing active version's instructions. Route Codex inference through protected CPA configuration and use native collaboration tools for delegation. Preserve the blind-conformance and multi-lane publication-review rules in `AGENTS.md`.
+- Keep credentials, tokens, private endpoint URLs, and `.env` values out of prompts, logs, patches, and handoffs. Preserve unrelated staged and dirty work; do not commit, push, merge, or deploy beyond the user's scope.
+- Keep current v6 site checks, archived Rust validation, dataset checks, live evaluations, publication, and deployment as separate evidence. Do not change current v6 site data or filtering during archived-site maintenance.
+
+Follow [`AGENTS.md`](AGENTS.md) for full safety and verification rules.

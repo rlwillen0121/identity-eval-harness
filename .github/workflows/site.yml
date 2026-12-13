@@ -7,25 +7,25 @@ on:
     paths:
       - "site/**"
       - "archive/v5.3.1/site/**"
-      - "scripts/import-v53-run.mjs"
-      - "reports/v53/**"
-      - "datasets/v53/v53_core/SEAL.json"
-      - "datasets/v53/v53_full/SEAL.json"
-      - "datasets/v53/PRECOMMIT.json"
-      - "pricing/v53-pricing-table.json"
-      - "pricing/v53-full-pricing-*.json"
+      - "archive/v5.3.1/source/scripts/import-v53-run.mjs"
+      - "archive/v5.3.1/source/reports/v53/**"
+      - "archive/v5.3.1/source/datasets/v53/v53_core/SEAL.json"
+      - "archive/v5.3.1/source/datasets/v53/v53_full/SEAL.json"
+      - "archive/v5.3.1/source/datasets/v53/PRECOMMIT.json"
+      - "archive/v5.3.1/source/pricing/v53-pricing-table.json"
+      - "archive/v5.3.1/source/pricing/v53-full-pricing-*.json"
       - ".github/workflows/site.yml"
   pull_request:
     paths:
       - "site/**"
       - "archive/v5.3.1/site/**"
-      - "scripts/import-v53-run.mjs"
-      - "reports/v53/**"
-      - "datasets/v53/v53_core/SEAL.json"
-      - "datasets/v53/v53_full/SEAL.json"
-      - "datasets/v53/PRECOMMIT.json"
-      - "pricing/v53-pricing-table.json"
-      - "pricing/v53-full-pricing-*.json"
+      - "archive/v5.3.1/source/scripts/import-v53-run.mjs"
+      - "archive/v5.3.1/source/reports/v53/**"
+      - "archive/v5.3.1/source/datasets/v53/v53_core/SEAL.json"
+      - "archive/v5.3.1/source/datasets/v53/v53_full/SEAL.json"
+      - "archive/v5.3.1/source/datasets/v53/PRECOMMIT.json"
+      - "archive/v5.3.1/source/pricing/v53-pricing-table.json"
+      - "archive/v5.3.1/source/pricing/v53-full-pricing-*.json"
       - ".github/workflows/site.yml"
 
 permissions:
@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   check:
+    name: check
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

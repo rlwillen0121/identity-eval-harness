@@ -173,57 +173,57 @@ pub const RETIRED_SEED_SOURCES_V52: [(&str, &str, &str); 11] = [
     (
         "archive/datasets/v5/v5_draft5/v5_dev/SEAL.json",
         "generator_params.base_world_seeds",
-        include_str!("../../../archive/datasets/v5/v5_draft5/v5_dev/SEAL.json"),
+        include_str!("../../../../../datasets/v5/v5_draft5/v5_dev/SEAL.json"),
     ),
     (
         "archive/datasets/v5/v5_draft5/v5_lite/SEAL.json",
         "generator_params.base_world_seeds",
-        include_str!("../../../archive/datasets/v5/v5_draft5/v5_lite/SEAL.json"),
+        include_str!("../../../../../datasets/v5/v5_draft5/v5_lite/SEAL.json"),
     ),
     (
         "archive/datasets/v5/v5_draft5/v5_core/SEAL.json",
         "generator_params.base_world_seeds",
-        include_str!("../../../archive/datasets/v5/v5_draft5/v5_core/SEAL.json"),
+        include_str!("../../../../../datasets/v5/v5_draft5/v5_core/SEAL.json"),
     ),
     (
         "archive/datasets/v5/v5_draft5/v5_full/SEAL.json",
         "generator_params.base_world_seeds",
-        include_str!("../../../archive/datasets/v5/v5_draft5/v5_full/SEAL.json"),
+        include_str!("../../../../../datasets/v5/v5_draft5/v5_full/SEAL.json"),
     ),
     (
         "archive/datasets/v51/v51_dev/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v51/v51_dev/SEAL.json"),
+        include_str!("../../../../../datasets/v51/v51_dev/SEAL.json"),
     ),
     (
         "archive/datasets/v51/v51_lite/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v51/v51_lite/SEAL.json"),
+        include_str!("../../../../../datasets/v51/v51_lite/SEAL.json"),
     ),
     (
         "archive/datasets/v51/v51_core/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v51/v51_core/SEAL.json"),
+        include_str!("../../../../../datasets/v51/v51_core/SEAL.json"),
     ),
     (
         "archive/datasets/v51/v51_full/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v51/v51_full/SEAL.json"),
+        include_str!("../../../../../datasets/v51/v51_full/SEAL.json"),
     ),
     (
         "archive/datasets/v52/v52_dev/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v52/v52_dev/SEAL.json"),
+        include_str!("../../../../../datasets/v52/v52_dev/SEAL.json"),
     ),
     (
         "archive/datasets/v52/v52_lite/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v52/v52_lite/SEAL.json"),
+        include_str!("../../../../../datasets/v52/v52_lite/SEAL.json"),
     ),
     (
         "archive/datasets/v52/v52_blind_fixture/SEAL.json",
         "episode_seeds",
-        include_str!("../../../archive/datasets/v52/v52_blind_fixture/SEAL.json"),
+        include_str!("../../../../../datasets/v52/v52_blind_fixture/SEAL.json"),
     ),
 ];
 

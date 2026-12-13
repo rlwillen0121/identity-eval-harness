@@ -8,7 +8,7 @@ The [v6 Deep leaderboard](https://identitybench.ai/) launched with 18 complete r
 
 ## 2026-11-26 · Public leaderboard
 
-On November 26, the v5.3.1 addendum opened publication of full-suite standings for the 96 private scenarios in `v53_full`. [PR #25](https://github.com/rlwillen0121/identity-eval-harness/pull/25) made them the public leaderboard at that time. The 48-scenario core results remain available as a historical comparison. The full suite was sealed on November 24. [Freeze record](docs/v53-freeze-record.md) · [Historical ranking rules](docs/v531-scoring-addendum.md#full-suite-publication)
+On November 26, the v5.3.1 addendum opened publication of full-suite standings for the 96 private scenarios in `v53_full`. [PR #25](https://github.com/rlwillen0121/identity-eval-harness/pull/25) made them the public leaderboard at that time. The 48-scenario core results remain available as a historical comparison. The full suite was sealed on November 24. [Freeze record](archive/v5.3.1/source/docs/v53-freeze-record.md) · [Historical ranking rules](archive/v5.3.1/source/docs/v531-scoring-addendum.md#full-suite-publication)
 
 ## Native Rust v5.2 (retired)
 
@@ -34,7 +34,7 @@ These entries describe the native Rust v5.1 cutover. That generation has since b
 
 - IdentityBench **v5.1.0** is the sole benchmark: froze [SPEC-v5.1.md](archive/specs/v5.1/SPEC-v5.1.md) (contract `identitybench.v5.1.practitioner-contract.v2`, generator `5.1.0`) and sealed the 8-category practitioner IGA engagement suites `datasets/v51/v51_{dev,lite,core,full}` (`12` / `24` / `48` / `96` episodes, seed `20261120`; `b3e8e70`), after `12/12` blind conformance on `v51_dev` (`6e2a0a0`).
 - Imported the first `v51_core` results under [`reports/v51/runs/`](reports/v51/runs/) (`5` complete runs, `4` in progress) and added the run importer `node scripts/import-v51-run.mjs <raw_run_dir> [<name>]` (`e495220`).
-- Rewrote the [dataset card](datasets/README.md), README, agent instructions, skills, and Rust/architecture/release docs for v5.1 and `identitybench v51` (`build`, `validate`, `run`, `report`).
+- Rewrote the [dataset card](archive/v5.3.1/source/datasets/README.md), README, agent instructions, skills, and Rust/architecture/release docs for v5.1 and `identitybench v51` (`build`, `validate`, `run`, `report`).
 
 ### Changed
 

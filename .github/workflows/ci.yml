@@ -32,16 +32,19 @@ jobs:
           node-version: "22"
       - name: Verify Deep site and archived leaderboard
         run: |
-          node scripts/verify-v53-blind-transfer.mjs
+          node archive/v5.3.1/source/scripts/verify-v53-blind-transfer.mjs
           node site/build.mjs --check
           node --test "site/tests/*.test.mjs"
           node archive/v5.3.1/site/build.mjs --check
           node --test "archive/v5.3.1/site/tests/*.test.mjs"
 
   rust-msrv:
-    name: Rust minimum version (1.90.0)
+    name: Archived Rust minimum version (1.90.0)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: archive/v5.3.1/source
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -52,13 +55,16 @@ jobs:
         run: cargo +1.90.0 check --workspace --locked
 
   rust:
-    name: Rust v5.3 (${{ matrix.os }})
+    name: Archived Rust v5.3.1 (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: archive/v5.3.1/source
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

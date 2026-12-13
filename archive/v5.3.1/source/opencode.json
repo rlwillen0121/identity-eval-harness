@@ -1,0 +1,241 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "orchestrate",
+  "agent": {
+    "orchestrate": {
+      "description": "IdentityBench contributor coordinator. No direct source edits and no live model runs.",
+      "mode": "primary",
+      "permission": {
+        "edit": "deny",
+        "task": {
+          "*": "deny",
+          "implement": "allow",
+          "review": "allow",
+          "lane-blind-conformance": "allow",
+          "lane-rules": "allow",
+          "lane-security": "allow",
+          "lane-oracle": "allow",
+          "lane-stats": "allow"
+        },
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "cargo fmt*": "allow",
+          "cargo clippy*": "allow",
+          "cargo check*": "allow",
+          "cargo build*": "allow",
+          "node --test*": "allow",
+          "./target/release/identitybench v53 validate*": "allow",
+          "./target/release/identitybench v53 report*": "allow",
+          "*identitybench v53 run*": "deny"
+        }
+      }
+    },
+    "implement": {
+      "description": "IdentityBench implementer. Edits named files and runs free local verification only. Never calls live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "allow",
+        "task": "deny",
+        "bash": {
+          "*identitybench v53 run*": "deny"
+        }
+      }
+    },
+    "review": {
+      "description": "IdentityBench review composer. Fans out hidden blind lanes; no source edits.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": {
+          "*": "deny",
+          "lane-rules": "allow",
+          "lane-security": "allow",
+          "lane-oracle": "allow",
+          "lane-blind-conformance": "allow",
+          "lane-stats": "allow"
+        },
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "cargo fmt*": "allow",
+          "cargo clippy*": "allow",
+          "cargo check*": "allow",
+          "node --test*": "allow",
+          "./target/release/identitybench v53 validate*": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    },
+    "bench-operator": {
+      "description": "Retired IdentityBench v5.3 operator. Offline validation and report inspection only.",
+      "mode": "primary",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "cargo build*": "allow",
+          "./target/release/identitybench v53 validate*": "allow",
+          "*identitybench v53 run*": "deny",
+          "./target/release/identitybench v53 report*": "allow"
+        }
+      }
+    },
+    "lane-rules": {
+      "description": "IdentityBench blind rules review lane. Read-only; no live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    },
+    "lane-security": {
+      "description": "IdentityBench blind security review lane. Read-only; no live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "cargo clippy*": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    },
+    "lane-oracle": {
+      "description": "IdentityBench blind oracle review lane. Read-only; no live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "./target/release/identitybench v53 validate*": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    },
+    "lane-stats": {
+      "description": "IdentityBench blind stats review lane. Read-only; no live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "cargo test*": "allow",
+          "./target/release/identitybench v53 report*": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    },
+    "lane-blind-conformance": {
+      "description": "IdentityBench blind conformance review lane. Read-only; derives expectations from rendered policy and normative specs only; no live models.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "task": "deny",
+        "bash": {
+          "*": "ask",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "ls*": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "rm *": "deny",
+          "git push*": "deny",
+          "git commit*": "deny",
+          "git reset*": "deny",
+          "git checkout*": "deny"
+        }
+      }
+    }
+  }
+}

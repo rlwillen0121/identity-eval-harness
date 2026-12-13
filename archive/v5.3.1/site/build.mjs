@@ -14,11 +14,11 @@ import {
   readArtifactFile,
   validateV53Confirmatory,
   writeArtifactFile,
-} from '../../../scripts/import-v53-run.mjs';
+} from '../source/scripts/import-v53-run.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT = path.resolve(__dirname, '../../..');
+const ROOT = path.resolve(__dirname, '../source');
 
 export const SUITE_ID = 'v53_core';
 export const SPEC_VERSION = 'SPEC-v5.3';

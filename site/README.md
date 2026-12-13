@@ -1,6 +1,6 @@
 # IdentityBench Deep
 
-The [live site](https://identitybench.ai/) presents the public v6 Deep results for 72 simulated companies. Paths under `/v6/` open the same board. The [live JSON](https://identitybench.ai/data/v6-deep.json) mirrors this checkout's [aggregate](data/v6-deep.json). The v6 source and scoring records are in the [frozen r6 source snapshot](https://github.com/rlwillen0121/identity-eval-harness/commit/7c8695edf1b515689c28346cfa186bdada29027f). This checkout's native Rust CLI remains v5.3. See the [v5.3 build and validation guide](../README.md).
+The [live site](https://identitybench.ai/) presents the public v6 Deep results for 72 simulated companies. Paths under `/v6/` open the same board. The [live JSON](https://identitybench.ai/data/v6-deep.json) mirrors this checkout's [aggregate](data/v6-deep.json). The v6 source and scoring records are in the [frozen r6 source snapshot](https://github.com/rlwillen0121/identity-eval-harness/commit/7c8695edf1b515689c28346cfa186bdada29027f). The retired native Rust v5.3 CLI, specifications, and public records are in the [archive source](../archive/v5.3.1/source/README.md).
 
 The public release and the aggregate's eligibility flag describe different things. The checked-in JSON retains `publication_eligible: false`. Publishing this model-level aggregate does not change frozen admission requirements, evidence checks, or eligibility rules.
 

@@ -1,6 +1,6 @@
 # IdentityBench v5.2 Review Dispositions
 
-Non-normative review history of [`SPEC-v5.2.md`](../archive/specs/v5.2/SPEC-v5.2.md) (moved from Appendix B).
+Non-normative review history of [`SPEC-v5.2.md`](../../../specs/v5.2/SPEC-v5.2.md) (moved from Appendix B).
 
 ### Round-1 Adversarial Review Disposition
 Reviewer: Gemini 4 Carbon (high), one read-only round against `Draft r1`.

@@ -1,6 +1,6 @@
 # Archived v5.3.1 leaderboard
 
-The [static site](index.html) and [aggregate download](data/leaderboard.json) preserve the 96-scenario full leaderboard. The [core board](../../../reports/v53/leaderboard.md) covers 48 scenarios. See the [scoring addendum](../../../docs/v531-scoring-addendum.md) and [final homepage revision](https://github.com/rlwillen0121/identity-eval-harness/tree/2645d150bca498970488718cf1bd748d832bd3b5).
+The [static site](index.html) and [aggregate download](data/leaderboard.json) preserve the 96-scenario full leaderboard. The [core board](../source/reports/v53/leaderboard.md) covers 48 scenarios. See the [scoring addendum](../source/docs/v531-scoring-addendum.md) and [frozen source snapshot](https://github.com/rlwillen0121/identity-eval-harness/tree/579bcf071bfbf3bdca57d3aea6cf3f92f1475124).
 
 Verify from the repository root.
 
