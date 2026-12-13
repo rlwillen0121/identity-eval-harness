@@ -108,6 +108,11 @@ function reveal() {
   document.documentElement.classList.add('is-ready');
 }
 
+// Keep the replayed ranks and evidence intact in the full download.
+export function leaderboardEntries(entries) {
+  return entries.filter(entry => entry.name !== 'GLM 5.3 Flash' || entry.reasoning_effort === 'high');
+}
+
 async function boot() {
   setupTheme();
   const response = await fetch(new URL('../../data/v6-deep.json', import.meta.url), {
@@ -116,10 +121,12 @@ async function boot() {
   if (!response.ok) throw new Error(`Data request failed (${response.status})`);
   const data = await response.json();
   fillProvenance(data);
-  const entries = data.confirmatory?.entries || [];
+  const verified = data.confirmatory?.entries ?? [];
+  const entries = leaderboardEntries(verified);
+  const confirmatory = { ...data.confirmatory, entries };
   const counts = data.registrations;
   document.getElementById('receipt-coverage').textContent =
-    `Of the ${int(counts.total)} Deep registrations in this snapshot, ${int(entries.length)} appear here. Each displayed run passed independent replay across all 72 companies. The remaining registrations include ${int(counts.void)} void, ${int(counts.incomplete)} incomplete and ${int(counts.unverified)} unverified runs.`;
+    `Of ${int(counts.total)} Deep registrations, ${int(verified.length)} passed independent replay across all 72 companies. The board shows ${int(entries.length)} runs, including only High effort for GLM 5.3 Flash. Ranks reflect all verified runs in the download. The remaining registrations include ${int(counts.void)} void, ${int(counts.incomplete)} incomplete and ${int(counts.unverified)} unverified runs.`;
   function fromHash() {
     if (!location.hash.startsWith('#m=')) return null;
     try {
@@ -131,7 +138,7 @@ async function boot() {
   }
   const store = fillConfirmatory(
     document.getElementById('full-suite'),
-    data.confirmatory,
+    confirmatory,
     fromHash(),
     data.categories,
   );
@@ -162,7 +169,7 @@ async function boot() {
   });
   scrollToSelection();
   await document.fonts?.ready;
-  mountAnalysis(document, data, store ?? createStore({ vendors: new Set() }), (id) => {
+  mountAnalysis(document, { ...data, confirmatory }, store ?? createStore({ vendors: new Set() }), (id) => {
     const button = document.getElementById(`model-${id}`)?.querySelector('.model-name');
     button?.focus({ preventScroll: true });
     scrollToSelection();

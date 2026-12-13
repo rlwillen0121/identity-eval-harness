@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fullChartData } from '../assets/scripts/charts-v6/full.js';
 import { paretoFrontier } from '../assets/scripts/charts-v6/pareto.js';
+import { leaderboardEntries } from '../assets/scripts/v6.js';
 import { mount } from '../assets/scripts/deep-table.js';
 
 const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -13,6 +14,18 @@ function fields(obj, keys) {
   assert.deepEqual(Object.keys(obj).sort(), keys.split(' ').sort());
 }
 const rate = (x) => Number.isFinite(x) && x >= 0 && x <= 1;
+test('the board and charts show only GLM 5.3 Flash High and preserve verified ranks', () => {
+  const original = structuredClone(entries);
+  const visible = leaderboardEntries(entries);
+  const flash = entry => entry.name === 'GLM 5.3 Flash';
+  assert.deepEqual(visible.filter(flash).map(e => e.reasoning_effort), ['high']);
+  assert.deepEqual(visible.filter(e => !flash(e)), original.filter(e => !flash(e)));
+  assert.deepEqual(visible.find(flash), original.find(e => flash(e) && e.reasoning_effort === 'high'));
+  const { models } = fullChartData({ ...draft, confirmatory: { ...draft.confirmatory, entries: visible } });
+  assert.deepEqual(models.map(m => m.id), visible.map(e => e.id));
+  assert.deepEqual(entries, original);
+});
+
 test('Deep is the homepage with source, download and historical rehearsal', () => {
   const html = read('index.html');
   assert.match(html, /rel="canonical" href="https:\/\/identitybench\.ai\/"/);

@@ -8,6 +8,8 @@ The public release and the aggregate's eligibility flag describe different thing
 
 The raw `ib_score` is the mean net score across 72 companies. The board maps −3 to 0, 0 to 50, and +1 to 100 with a straight line on each side of 50. It applies the same mapping to score-interval endpoints. The displayed score does not set rank. Rank follows the exact safety-adjusted score, and equal totals share a position. The download preserves raw values.
 
+The board, comparisons and charts show only the High effort run for GLM 5.3 Flash. The JSON download also contains Low and Medium. Ranks and intervals use the full set of verified runs, so displayed ranks can skip positions.
+
 Each `confirmatory.entries[]` row describes one model, effort, and transport configuration. The table describes the fields in each row.
 
 | Fields | Meaning |
