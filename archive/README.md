@@ -1,6 +1,6 @@
 # Retired IdentityBench generations
 
-The [public leaderboard](https://identitybench.ai/) displays v6 Deep draft results. The repository preserves the v5.3 native harness for reproduction. Earlier generations—`v1–v4` (`legacy-v1-v4`), `v4.1` plus the historical Python `v5` Draft 5 runs/audits (`legacy-v4.1`), native Rust `v5` (`legacy-v5`), native Rust `v5.1` (`legacy-v5.1`), and native Rust `v5.2`—are retired. Scores across generations describe different tasks and protocols and must not be treated as measurements on the v5.3 benchmark. In particular, v5, v5.1, v5.2, and v5.3 scores measure different tasks and must not be compared, even where the same model appears on more than one board.
+The [public leaderboard](https://identitybench.ai/) shows v6 Deep results. This archive preserves the [v5.3.1 leaderboard](v5.3.1/site/) and earlier generations. The repository still includes the native v5.3 harness for reproduction. Each generation tests different tasks under a different protocol. Compare scores only within the same benchmark and suite.
 
 ## Generations
 

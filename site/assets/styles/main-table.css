@@ -109,7 +109,6 @@
 .subboard-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .subboard-table th, .subboard-table td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--rule); }
 .full-suite-results { border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
-.full-suite-note { margin: 10px 0 0; color: var(--ink-2); font-size: 12px; }
 .empty-state { padding: 28px 20px; color: var(--ink-2); font-size: 14px; }
 .empty-row td { color: var(--ink-2); padding-block: 24px; }
 .copy-status { margin: 0; font-size: 12px; }

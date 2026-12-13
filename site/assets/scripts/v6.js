@@ -117,11 +117,6 @@ async function boot() {
   const data = await response.json();
   fillProvenance(data);
   const entries = data.confirmatory?.entries || [];
-  const studyNote = document.getElementById('preview-study-note');
-  if (studyNote && entries.length) {
-    studyNote.textContent =
-      'Select a run for its raw score, 95% interval and verification details.';
-  }
   const counts = data.registrations;
   document.getElementById('receipt-coverage').textContent =
     `Of the ${int(counts.total)} Deep registrations in this snapshot, ${int(entries.length)} appear here. Each displayed run passed independent replay across all 72 companies. The remaining registrations include ${int(counts.void)} void, ${int(counts.incomplete)} incomplete and ${int(counts.unverified)} unverified runs.`;

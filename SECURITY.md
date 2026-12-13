@@ -4,6 +4,8 @@
 
 The native Rust v5.3 harness (`identitybench v53`) receives security fixes. Earlier benchmark generations through v5.2 are retired. Their records are available in the [archive](archive/README.md). See [archive/reports/v5-python-draft5/rust-final-audit/DAYBREAK.md](archive/reports/v5-python-draft5/rust-final-audit/DAYBREAK.md) and [archive/reports/v5-python-draft5/security-audit-daybreak-blue-20261115.md](archive/reports/v5-python-draft5/security-audit-daybreak-blue-20261115.md) for the defensive audit remediations carried into the shared provider adapters.
 
+The [v6 Deep site](site/README.md) serves model-level aggregates. For a site or results issue, include the page URL, the snapshot date, and the affected model if relevant. Keep private run records and credentials out of reports.
+
 ## Reporting a vulnerability
 
 Use GitHub private vulnerability reporting on this repository: open the Security tab,

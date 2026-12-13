@@ -9,6 +9,8 @@ This is the method note and adjudication record for the clean-room blind audit t
 
 ## Reproduce
 
+The commands below refer to the [historical v5.2 source](https://github.com/rlwillen0121/identity-eval-harness/tree/cebb1ac31942573d5188df7360fe3163122a9785). The [v5.3 audit](v53-blind-audit.md) documents the harness on the default branch.
+
 ```sh
 cargo build --release --locked -p ib-cli
 target/release/identitybench v52 validate --suite v52_blind_fixture --double-build \
