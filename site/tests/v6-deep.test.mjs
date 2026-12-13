@@ -120,3 +120,26 @@ test('v6 heatmap uses a distinct perfect score and readable text across the scal
   assert.equal(heatColor(null), null);
   assert.equal(heatColor(undefined), null);
 });
+
+test('every published Deep run keeps its own identity and metrics across graphs', () => {
+  const { models, categories, scenarios } = fullChartData(draft);
+  const byId = new Map(models.map(model => [model.id, model]));
+  assert.equal(byId.size, entries.length);
+  assert.equal(new Set(models.map(model => model.name)).size, models.length,
+    'label repeated models by effort so runs stay distinguishable');
+  assert.deepEqual(categories, draft.categories);
+  for (const entry of entries) {
+    const model = byId.get(entry.id);
+    assert.ok(model, entry.name);
+    assert.equal(model.reasoning_effort, entry.reasoning_effort);
+    assert.equal(model.scores.g_srr, entry.resolved_slots / scenarios);
+    assert.equal(model.scores.ib_score, entry.ib_score);
+    assert.equal(model.scores.macro_cat_acc, entry.analysis.macro_cat_acc);
+    assert.equal(model.scores.og_total, entry.og_total);
+    assert.equal(model.scores.ab_total, entry.ab_total);
+    assert.deepEqual(model.scores.category_pass_rates, entry.analysis.category_pass_rates);
+    for (const field of ['estimated_cost_usd', 'total_tokens', 'mean_task_time_s']) {
+      assert.equal(model.usage[field] ?? null, entry.analysis[field]);
+    }
+  }
+});
