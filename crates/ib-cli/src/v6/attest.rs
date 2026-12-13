@@ -56,7 +56,7 @@ pub enum AttestCommand {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Sign an independently reviewed transport-only compatibility claim with the seal authority.
+    /// Sign an independently reviewed transport or security maintenance claim with the seal authority.
     SignRankedRuntime {
         #[arg(long)]
         payload: PathBuf,

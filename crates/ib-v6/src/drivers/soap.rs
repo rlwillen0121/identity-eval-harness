@@ -365,8 +365,10 @@ pub(crate) fn parse_records(xml: &str) -> super::DriverResult<(Vec<Value>, Optio
                     let mut kind = None;
                     for attr in e.attributes() {
                         let attr = attr.map_err(|_| fail())?;
-                        let value = attr
-                            .normalized_value(XmlVersion::Implicit1_0)
+                        // Match the frozen v6 writer and reader. Attribute normalization
+                        // would collapse distinct record keys containing literal whitespace.
+                        let raw = std::str::from_utf8(attr.value.as_ref()).map_err(|_| fail())?;
+                        let value = quick_xml::escape::unescape(raw)
                             .map_err(|_| fail())?
                             .into_owned();
                         match attr.key.as_ref() {
@@ -430,4 +432,37 @@ pub(crate) fn correlation_matches(body: &Value, operation: &str) -> bool {
             .get("correlationId")
             .is_some_and(|id| id == operation)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn soap_preserves_v6_record_keys_in_existing_and_new_xml() {
+        // The original v6 writer emitted literal whitespace inside field names.
+        let original = "<Account>\
+            <Field name=\"first name\" type=\"string\">A</Field>\
+            <Field name=\"first\tname\" type=\"string\">B</Field>\
+            <Field name=\"first\nname\" type=\"string\">C</Field>\
+            <Field name=\"first\rname\" type=\"string\">D</Field>\
+            <Field name=\"Prénom &amp; ID\" type=\"number\">12</Field>\
+            </Account>";
+        let row = json!({
+            "first name": "A", "first\tname": "B", "first\nname": "C",
+            "first\rname": "D", "Prénom & ID": 12
+        });
+        for xml in [original.to_owned(), record_xml(&row)] {
+            let (rows, next) = parse_records(&xml).unwrap();
+            assert_eq!(rows.as_slice(), std::slice::from_ref(&row));
+            assert!(next.is_none());
+        }
+    }
+
+    #[test]
+    fn soap_rejects_duplicate_field_names_after_entity_decoding() {
+        let xml = "<Account><Field name=\"a\tb\" type=\"string\">one</Field>\
+                   <Field name=\"a&#x9;b\" type=\"string\">two</Field></Account>";
+        assert!(parse_records(xml).is_err());
+    }
 }

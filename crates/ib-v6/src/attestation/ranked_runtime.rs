@@ -1,4 +1,4 @@
-//! Seal-authority attestation of an independently reviewed transport-only runtime.
+//! Seal-authority attestation of an independently reviewed alternate runtime.
 //! Signatures authenticate the issuer's review claim, not reviewer judgment.
 use super::{
     VerifiedSeal, fields, payload_sha256, read_operator_key, require_digests, verify_signature,
@@ -8,6 +8,11 @@ use std::path::Path;
 
 const DOMAIN: &str = "identitybench-v6/ranked-runtime-compatibility/v1";
 pub const REVIEW_SCOPE: &str = "transport_only_independently_reviewed";
+pub const SECURITY_MAINTENANCE_SCOPE: &str = "security_maintenance_independently_reviewed";
+
+fn reviewed_scope(scope: &str) -> bool {
+    matches!(scope, REVIEW_SCOPE | SECURITY_MAINTENANCE_SCOPE)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,7 +101,7 @@ pub fn review_sha256(review: &RuntimeReview) -> Result<String, String> {
         &review.build_review_sha256,
         &review.behavior_review_sha256,
     ])?;
-    if review.verdict != REVIEW_SCOPE {
+    if !reviewed_scope(&review.verdict) {
         return Err("invalid review verdict".into());
     }
     Ok(payload_sha256(
@@ -112,7 +117,7 @@ impl RankedRuntimePayload {
             &self.candidate_source_manifest_sha256,
             &self.evidence_sha256,
         ])?;
-        if self.review_scope != REVIEW_SCOPE
+        if !reviewed_scope(&self.review_scope)
             || !matches!(
                 self.transport.as_str(),
                 "openai_compatible_endpoint" | "cursor_cli" | "agy_cli" | "copilot_cli"
@@ -145,6 +150,7 @@ fn verify_evidence(
     candidate_runtime_sha256: &str,
 ) -> Result<(), String> {
     if manifest_sha256(manifest)? != payload.candidate_source_manifest_sha256
+        || review.verdict != payload.review_scope
         || review_sha256(review)? != payload.evidence_sha256
         || review.seal_payload_sha256 != payload.seal_payload_sha256
         || review.baseline_driver_sha256 != payload.baseline_driver_sha256
@@ -304,6 +310,33 @@ mod tests {
             )
             .is_err()
         );
+        // A maintenance review binds the same sealed inputs with a distinct signed scope.
+        let mut maintenance = review.clone();
+        maintenance.verdict = "security_maintenance_independently_reviewed".into();
+        let mut claim = payload.clone();
+        claim.review_scope = maintenance.verdict.clone();
+        claim.evidence_sha256 = review_sha256(&maintenance).unwrap();
+        let certified = sign(
+            claim.clone(),
+            manifest.clone(),
+            maintenance.clone(),
+            &d(9),
+            &key,
+        )
+        .unwrap();
+        assert!(check(&certified, &d(7), &d(8), &d(9), "cursor_cli").is_ok());
+        assert!(check(&certified, &d(7), &d(8), &d(1), "cursor_cli").is_err());
+        assert!(check(&certified, &d(7), &d(8), &d(9), "agy_cli").is_err());
+        let mut relabeled = certified.clone();
+        relabeled.payload.review_scope = REVIEW_SCOPE.into();
+        assert!(check(&relabeled, &d(7), &d(8), &d(9), "cursor_cli").is_err());
+        // Even with a correct review digest, the scope and verdict must agree.
+        claim.evidence_sha256 = payload.evidence_sha256.clone();
+        assert!(sign(claim.clone(), manifest.clone(), review.clone(), &d(9), &key).is_err());
+        claim.review_scope = "unreviewed".into();
+        assert!(claim.validate().is_err());
+        maintenance.verdict = "unreviewed".into();
+        assert!(review_sha256(&maintenance).is_err());
         let wrong_key = sign(
             payload.clone(),
             manifest.clone(),
