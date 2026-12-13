@@ -576,10 +576,9 @@ body {
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  inset: 5% -6% 9% auto;
-  width: 54%;
-  background: url("../img/silk.svg") center / 100% 100% no-repeat;
-  mask-image: linear-gradient(to right, transparent 3%, #000 36%, #000 75%, transparent 89%);
+  inset: 0 0 0 auto;
+  width: 41%;
+  background: url("../img/horizon.svg#moving") center / contain no-repeat;
 }
 .full-suite-results {
   box-shadow: 0 2px 4px #14294504, 0 16px 46px -20px light-dark(#223e6026, #0008);
@@ -593,15 +592,46 @@ body {
 .explorer-table .score-value { font-variant-numeric: tabular-nums; }
 .version { background: var(--surface); }
 @media (max-width: 1040px) {
-  .hero::before { right: -6%; width: 42%; }
+  .hero::before { width: 33%; }
   .hero-description { max-width: 67%; }
 }
 @media (max-width: 680px) {
   .hero-description { max-width: 100%; }
   .hero { padding-block: 28px 22px; }
   .hero h1 { max-width: max(245px, 65%); }
-  .hero::before { inset: 7px -6% auto auto; width: min(46%, calc(150% - 365px)); height: 94px; opacity: .8; }
+  .hero::before { inset: 7px 0 auto auto; width: min(35%, calc(100% - 245px)); height: 94px; }
 }
 @media (max-width: 359px) {
   .hero::before { display: none; }
+}
+
+/* Keep the sky in the margins while the document scrolls. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: clamp(100px, calc(50vw - 414px), 380px);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    url("../img/constellations.svg#moving") left center / 100% auto repeat-y,
+    radial-gradient(ellipse at left 38%, #789dff35, transparent 72%);
+  mask-image: linear-gradient(to right, #000, transparent);
+  opacity: .65;
+}
+body::after {
+  inset: 0 0 0 auto;
+  transform: rotate(180deg);
+  background-position: left calc(50% + 112px), left center;
+}
+@media (max-width: 900px) {
+  body::before, body::after { opacity: .3; }
+}
+@media print {
+  body::before, body::after, .hero::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero::before { background-image: url("../img/horizon.svg"); }
+  body::before, body::after { background-image: url("../img/constellations.svg"); }
 }
