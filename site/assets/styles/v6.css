@@ -4,7 +4,7 @@
   --comparison-color: light-dark(#875231, #e5b58b);
 }
 .hero-description {
-  max-width: min(74ch, 60%);
+  max-width: 74ch;
 }
 .full-suite-results .leaderboard-controls {
   gap: 10px;
@@ -565,21 +565,7 @@ dialog p {
 body {
   background: linear-gradient(var(--surface), transparent 560px);
 }
-.hero {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  padding-block: clamp(32px, 4.6vw, 64px) clamp(26px, 3vw, 42px);
-}
-.hero::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0 0 0 auto;
-  width: 41%;
-  background: url("../img/horizon.svg#moving") center / contain no-repeat;
-}
+.hero { padding-block: clamp(28px, 3.6vw, 48px) clamp(22px, 2.8vw, 36px); }
 .full-suite-results {
   box-shadow: 0 2px 4px #14294504, 0 16px 46px -20px light-dark(#223e6026, #0008);
   border-radius: 16px;
@@ -591,19 +577,6 @@ body {
 .explorer-table .model-row.is-leader .rank-cell { box-shadow: inset 3px 0 var(--accent); }
 .explorer-table .score-value { font-variant-numeric: tabular-nums; }
 .version { background: var(--surface); }
-@media (max-width: 1040px) {
-  .hero::before { width: 33%; }
-  .hero-description { max-width: 67%; }
-}
-@media (max-width: 680px) {
-  .hero-description { max-width: 100%; }
-  .hero { padding-block: 28px 22px; }
-  .hero h1 { max-width: max(245px, 65%); }
-  .hero::before { inset: 7px 0 auto auto; width: min(35%, calc(100% - 245px)); height: 94px; }
-}
-@media (max-width: 359px) {
-  .hero::before { display: none; }
-}
 
 /* Keep the sky in the margins while the document scrolls. */
 body::before,
@@ -611,27 +584,29 @@ body::after {
   content: "";
   position: fixed;
   inset: 0 auto 0 0;
-  width: clamp(100px, calc(50vw - 414px), 380px);
+  width: clamp(320px, 46vw, 720px);
   z-index: -1;
   pointer-events: none;
   background:
-    url("../img/constellations.svg#moving") left center / 100% auto repeat-y,
-    radial-gradient(ellipse at left 38%, #789dff35, transparent 72%);
-  mask-image: linear-gradient(to right, #000, transparent);
-  opacity: .65;
+    url("../img/constellations.svg?v=2#moving") left top / 100% auto repeat-y,
+    radial-gradient(ellipse at left 38%, #789dff17, transparent 58%);
+  mask-image: linear-gradient(to right, #000, #0008 23%, #0001 46%, transparent 65%);
+  opacity: .42;
 }
 body::after {
   inset: 0 0 0 auto;
   transform: rotate(180deg);
-  background-position: left calc(50% + 112px), left center;
+  background-position: left bottom -46px, left center;
+  mask-image:
+    linear-gradient(to right, #000, #0008 23%, #0001 46%, transparent 65%),
+    radial-gradient(ellipse 65% 200px at 38% calc(100% - 160px), #000b, transparent);
 }
 @media (max-width: 900px) {
-  body::before, body::after { opacity: .3; }
+  body::before, body::after { opacity: .22; }
 }
 @media print {
-  body::before, body::after, .hero::before { display: none; }
+  body::before, body::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero::before { background-image: url("../img/horizon.svg"); }
-  body::before, body::after { background-image: url("../img/constellations.svg"); }
+  body::before, body::after { background-image: url("../img/constellations.svg?v=2"); }
 }
