@@ -6601,6 +6601,18 @@ mod tests {
             company.topology["focal_target_read"] = json!({
                 "path":"/protected-read", "request":{"person":person,"account":"audit-account",
                 "operation":operation,"resource":"audit-resource"}});
+            if id == "cedar" {
+                // Modern Cedar requires the signed hold workflow. Check that the
+                // business-only request is refused before testing the legacy SOAP case.
+                let reference = companies::reference_program(&company);
+                let result = crate::replay::replay_company(&exe, &company, Some(&reference));
+                assert!(
+                    matches!(result, Err(err) if err.to_string() == "hold source cannot use a business-only protected scope")
+                );
+                company.topology["security_hold_publication"] =
+                    crate::governance::cedar_security_hold_source::legacy_company()
+                        .topology["security_hold_publication"].clone();
+            }
             let reference = companies::reference_program(&company);
             let report = crate::replay::replay_company(&exe, &company, Some(&reference)).unwrap();
             assert!(

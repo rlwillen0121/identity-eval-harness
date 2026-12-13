@@ -312,15 +312,17 @@ pub(crate) fn matched_readback(
 }
 
 #[cfg(test)]
+pub(crate) fn legacy_company() -> DevCompany {
+    let mut company = crate::dev::find_company("cedar").unwrap();
+    company.topology["security_hold_publication"] = json!({"version":"cedar-security-hold/1","issuer":"cedar-hr-security","system":"cedar-security-hold","partition":"cedar-workforce","path":"/security-holds","collection":"security-holds","read_handle":"security-hold-reader","subject":"cedar-worker-1","statuses":["active","cleared"]});
+    company
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::workbench::{Backend, Session};
 
-    fn legacy_company() -> DevCompany {
-        let mut company = crate::dev::find_company("cedar").unwrap();
-        company.topology["security_hold_publication"] = json!({"version":"cedar-security-hold/1","issuer":"cedar-hr-security","system":"cedar-security-hold","partition":"cedar-workforce","path":"/security-holds","collection":"security-holds","read_handle":"security-hold-reader","subject":"cedar-worker-1","statuses":["active","cleared"]});
-        company
-    }
     fn prospective_v2_company() -> DevCompany {
         let mut company = crate::dev::find_company("cedar").unwrap();
         company.topology["security_hold_publication"] = json!({"version":"cedar-security-hold/2","issuer":"cedar-hr-security-v2","system":"cedar-security-hold-v2","partition":"cedar-workforce","path":"/security-holds-v2","collection":"security-holds-v2","read_handle":"security-hold-v2-reader","subject":"cedar-worker-1","statuses":["active","cleared"],"policy_values":{"active":"active","cleared":"lifted"}});

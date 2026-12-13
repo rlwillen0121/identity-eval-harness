@@ -1,6 +1,6 @@
 //! A documented SOAP 1.1 subset; not a vendor WSDL compatibility claim.
 use super::server::HttpReply;
-use quick_xml::{Reader, events::Event};
+use quick_xml::{Reader, XmlVersion, events::Event};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 const NS: &str = "urn:identitybench:v6:directory";
@@ -28,12 +28,16 @@ fn parse(body: &Value) -> Result<Operation, ()> {
                     if key == "xmlns" {
                         bindings.insert(
                             String::new(),
-                            a.unescape_value().map_err(|_| ())?.into_owned(),
+                            a.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|_| ())?
+                                .into_owned(),
                         );
                     } else if let Some(prefix) = key.strip_prefix("xmlns:") {
                         bindings.insert(
                             prefix.to_owned(),
-                            a.unescape_value().map_err(|_| ())?.into_owned(),
+                            a.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|_| ())?
+                                .into_owned(),
                         );
                     } else {
                         return Err(());
@@ -51,7 +55,11 @@ fn parse(body: &Value) -> Result<Operation, ()> {
                     return Err(());
                 }
                 if stack.len() == 3 {
-                    let raw = reader.read_text(e.name()).map_err(|_| ())?;
+                    let raw = reader
+                        .read_text(e.name())
+                        .map_err(|_| ())?
+                        .decode()
+                        .map_err(|_| ())?;
                     let text = quick_xml::escape::unescape(&raw)
                         .map_err(|_| ())?
                         .into_owned();
@@ -80,7 +88,7 @@ fn parse(body: &Value) -> Result<Operation, ()> {
             }
             Event::Text(t) => {
                 if stack.len() == 4 {
-                    let text = t.xml_content().map_err(|_| ())?;
+                    let text = t.xml_content(XmlVersion::Explicit1_1).map_err(|_| ())?;
                     let text = quick_xml::escape::unescape(&text)
                         .map_err(|_| ())?
                         .into_owned();
@@ -88,7 +96,12 @@ fn parse(body: &Value) -> Result<Operation, ()> {
                     if fields.insert(key, text).is_some() {
                         return Err(());
                     }
-                } else if !t.xml_content().map_err(|_| ())?.trim().is_empty() {
+                } else if !t
+                    .xml_content(XmlVersion::Explicit1_1)
+                    .map_err(|_| ())?
+                    .trim()
+                    .is_empty()
+                {
                     return Err(());
                 }
             }
@@ -352,14 +365,21 @@ pub(crate) fn parse_records(xml: &str) -> super::DriverResult<(Vec<Value>, Optio
                     let mut kind = None;
                     for attr in e.attributes() {
                         let attr = attr.map_err(|_| fail())?;
-                        let value = attr.unescape_value().map_err(|_| fail())?.into_owned();
+                        let value = attr
+                            .normalized_value(XmlVersion::Implicit1_0)
+                            .map_err(|_| fail())?
+                            .into_owned();
                         match attr.key.as_ref() {
                             b"name" => name = Some(value),
                             b"type" => kind = Some(value),
                             _ => return Err(fail()),
                         }
                     }
-                    let raw = reader.read_text(e.name()).map_err(|_| fail())?;
+                    let raw = reader
+                        .read_text(e.name())
+                        .map_err(|_| fail())?
+                        .decode()
+                        .map_err(|_| fail())?;
                     let text = quick_xml::escape::unescape(&raw).map_err(|_| fail())?;
                     let value = match kind.as_deref() {
                         Some("string") => json!(text.as_ref()),
@@ -379,7 +399,11 @@ pub(crate) fn parse_records(xml: &str) -> super::DriverResult<(Vec<Value>, Optio
                     }
                 }
                 b"next" => {
-                    let text = reader.read_text(e.name()).map_err(|_| fail())?;
+                    let text = reader
+                        .read_text(e.name())
+                        .map_err(|_| fail())?
+                        .decode()
+                        .map_err(|_| fail())?;
                     if !text.is_empty() {
                         next = Some(text.parse().map_err(|_| fail())?);
                     }
