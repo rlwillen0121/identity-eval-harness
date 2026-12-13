@@ -1,0 +1,53 @@
+name: Public site health
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: public-site-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Check live HTTPS, headers and public results
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public responses without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          request() {
+            curl --silent --show-error --fail --max-time 12 --retry 2 --retry-max-time 30 \
+              --dump-header headers --output body --write-out '%{http_code}' "$1"
+          }
+          site=https://identitybench.ai
+          code=$(request 'http://identitybench.ai/data/v6-deep.json?check=https')
+          test "$code" = 301
+          tr -d '\r' < headers | grep -Fxi 'location: https://identitybench.ai/data/v6-deep.json?check=https'
+          for resource in / /data/v6-deep.json /data/v6-retail.json; do
+            echo "Checking $resource"
+            code=$(request "$site$resource")
+            test "$code" = 200
+            grep -Eiq '^strict-transport-security: *max-age=31536000' headers
+            grep -Eiq '^x-content-type-options: *nosniff' headers
+            grep -Eiq '^x-frame-options: *DENY' headers
+            grep -Eiq "^content-security-policy:.*frame-ancestors 'none'" headers
+            grep -Eiq "^content-security-policy:.*script-src 'self';" headers
+            if [[ "$resource" == / ]]; then
+              grep -Fq '<title>IdentityBench' body
+            else
+              grep -Eiq '^access-control-allow-origin: *\*' headers
+              grep -Eiq '^content-type: *application/json' headers
+              if [[ "$resource" == /data/v6-deep.json ]]; then
+                jq -e '.confirmatory.entries | type == "array" and length > 0' body
+              else
+                jq -e '.runs | length > 0' body
+              fi
+            fi
+          done
