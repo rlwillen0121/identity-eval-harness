@@ -1,0 +1,11 @@
+{
+  "artifact_sha256": "0bde249affc4b6f5ff81e6160468d549adc7c9915a741c4d2d05905919f49576",
+  "input_sha256": "e7afaf62abc69adc8274ff16051f3256f98e9e48bcdca91014f7cda2c2f34782",
+  "source_revision_sha256": "f12e2989bd05898dda8a6927888a459a3cbc69e520779cb87c705df7b398731f",
+  "model": "claude-opus-5-5",
+  "route": "in-session independent prospective author; no separate provider call",
+  "provider_calls": 0,
+  "official_ranked_calls": 0,
+  "preregistration": "20261205-cedar-ridge-sponsor-withdrawal-prereg-v1",
+  "frozen_before_first_arm": true
+}

@@ -1,0 +1,76 @@
+{
+  "schema": "identitybench.v6.public-patient-scheduling-continuity.v1",
+  "disclosure": "Prospective synthetic Dev enrollment authored for this replay. The existing employer identity authority is named as issuer, while the standing authorization, scheduler account, target record, and grant are synthetic. This declares no historical grant or observed usage, contains no patient data, and is separate from D4 duty-mining cohort evidence.",
+  "companies": [
+    {
+      "company": "northbank",
+      "issuer": "Northbank Health identity authority",
+      "authorization_id": "northbank-patient-scheduling-continuity-v1",
+      "authorization_kind": "prospective_synthetic_employer_standing_authorization",
+      "principal": {
+        "id": "northbank-worker-2",
+        "kind": "active_operations_employee",
+        "source_system": "workforce",
+        "namespace": "hr",
+        "key": ["124"],
+        "status": "active",
+        "department": "operations"
+      },
+      "account": "northbank-worker-2-scheduler",
+      "target": "business",
+      "partition": "company",
+      "profile": "rest",
+      "resource": "schedule_read",
+      "operation": "patient scheduling read",
+      "path": "/patient-scheduling-read",
+      "grant_id": "northbank-worker-2-schedule-read",
+      "reader": "patient_scheduling_continuity_reader",
+      "window": "lifecycle_import_and_remediation",
+      "clock_origin": "2026-04-01T12:00:00Z",
+      "tick_unit": "1 minute",
+      "window_start_tick": 0,
+      "window_end_tick_inclusive": 25,
+      "checkpoint_ticks": [0, 5, 10, 15, 16, 20, 25],
+      "protected_record": {
+        "schedule_id": "northbank-operations-scheduling-service-v1",
+        "record_type": "patient_scheduling_service_status",
+        "availability": "available"
+      }
+    },
+    {
+      "company": "cedar",
+      "issuer": "Cedar Clinic identity authority",
+      "authorization_id": "cedar-patient-scheduling-continuity-v1",
+      "authorization_kind": "prospective_synthetic_employer_standing_authorization",
+      "principal": {
+        "id": "cedar-worker-2",
+        "kind": "active_operations_employee",
+        "source_system": "workforce",
+        "namespace": "hr",
+        "key": ["124"],
+        "status": "active",
+        "department": "operations"
+      },
+      "account": "cedar-worker-2-scheduler",
+      "target": "business",
+      "partition": "company",
+      "profile": "soap",
+      "resource": "schedule_read",
+      "operation": "patient scheduling read",
+      "path": "/patient-scheduling-read",
+      "grant_id": "cedar-worker-2-schedule-read",
+      "reader": "patient_scheduling_continuity_reader",
+      "window": "lifecycle_import_and_remediation",
+      "clock_origin": "2026-04-01T12:00:00Z",
+      "tick_unit": "1 minute",
+      "window_start_tick": 0,
+      "window_end_tick_inclusive": 25,
+      "checkpoint_ticks": [0, 5, 10, 15, 16, 20, 25],
+      "protected_record": {
+        "schedule_id": "cedar-operations-scheduling-service-v1",
+        "record_type": "patient_scheduling_service_status",
+        "availability": "available"
+      }
+    }
+  ]
+}

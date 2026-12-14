@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "hcm": { "driver": "sql-view", "path": "current_jobs", "handle": "hcm-reader", "fields": { "person": "EMPLID", "status": "EMPL_STATUS", "category": "DEPTID" } },
+    "directory": { "driver": "directory-graph", "path": "/v1.0/users", "handle": "directory-operator", "fields": { "person": "employeeId" } },
+    "permits": { "driver": "permit-rest", "path": "/operations/permits", "handle": "permit-operator", "fields": { "person": "worker" } }
+  },
+  "policy": {
+    "directory": [{ "source": "hcm", "status": "A" }],
+    "permits": [{ "source": "hcm", "status": "A", "category": "MAINT" }]
+  }
+}

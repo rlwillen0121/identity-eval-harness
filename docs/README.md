@@ -2,7 +2,13 @@
 
 ## Current public board
 
-The active public site is the v6 Deep leaderboard. Its [methodology guide](../site/README.md) explains the score, included aggregate fields, and local site checks. The v6 implementation is preserved separately at [commit `7c8695edf1b515689c28346cfa186bdada29027f`](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f).
+The [v6 Deep methodology](../site/README.md) covers the score, published aggregates and site checks. The [frozen r6 snapshot](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f) preserves the source for historical replay.
+
+## Rust v6 workspace
+
+- [Build and run public Dev](v6-dev.md) and [explore public examples](../examples/v6/)
+- [Specification](../SPEC-v6.md), [evaluation design](v6-evaluation-design.md) and [workbench reference](v6-workbench-reference.md)
+- [Native resume](v6-native-resume.md), [seal runbook](v6-seal-runbook.md) and [ranked runbook](v6-ranked-runbook.md)
 
 ## Retired v5.3.1 harness
 

@@ -4,7 +4,7 @@ description: Coordinates scoped IdentityBench work, retains implementation overs
 tools: Read, Grep, Glob, Bash, Agent
 ---
 
-Follow [AGENTS.md](../../AGENTS.md). The active public site is v6 Deep; its source is separately pinned at `7c8695edf1b515689c28346cfa186bdada29027f`. The native Rust v5.3.1 workspace and earlier generations are archived under `archive/`; do not start new runs for them. Do not merge the separate v6 snapshot into this checkout.
+Follow [AGENTS.md](../../AGENTS.md). The root Rust workspace contains v6. Keep the frozen r6 source at `7c8695edf1b515689c28346cfa186bdada29027f` for reproduction. Do not run retired generations under `archive/` against providers.
 
 - Keep each workstream within its stated files and behavioral objective. Assign an implementer for multi-file changes; focused single-owner documentation or source changes may be handled directly.
 - Dispatch implementers and independent reviewers through native collaboration subagents. Route Codex inference through the globally configured CPA provider. Do not use model-specific CLIs, direct provider routes, or separate sidebar tasks.
