@@ -169,6 +169,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends slapd ldap-utils
+          # Child services clear the environment. Permit only the runner's
+          # private LDAP fixtures, including the nested temporary path test.
+          if sudo aa-status --enabled && test -f /etc/apparmor.d/usr.sbin.slapd; then
+            printf '%s\n' 'owner /tmp/identitybench-ldap-*/** rwk,' \
+              'owner /tmp/.tmp*/*/identitybench-ldap-*/** rwk,' \
+              | sudo tee -a /etc/apparmor.d/local/usr.sbin.slapd >/dev/null
+            sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.slapd
+          fi
           java -version
           javac -version
           echo "IDENTITYBENCH_H2_JAR=$(examples/v6/drivers/fetch-h2.sh)" >> "$GITHUB_ENV"
@@ -180,7 +188,7 @@ jobs:
           node --test "examples/v6/*/*.test.mjs"
       - name: Test v6 offline
         run: |
-          cargo test --workspace --locked
           cargo build --locked -p ib-cli
+          cargo test --workspace --locked --no-fail-fast
           target/debug/identitybench v6 companies
           target/debug/identitybench v6 validate --suite v6_dev --jobs 2 --out "$RUNNER_TEMP/v6-dev"
