@@ -2,7 +2,7 @@
   "as_of": "2026-12-13",
   "currency": "USD",
   "open_weight_catalog": "https://openrouter.ai/api/v1/models",
-  "method": "Retail equivalent for recorded tokens, including retries. Use standard input rates where cache discounts are unknown. Output includes reasoning once. Exclude requests rejected before inference. Prices do not represent account charges.",
+  "method": "Retail equivalent for recorded tokens, including retries. Use standard input rates where cache discounts are unknown. Output includes reasoning once. Exclude requests rejected before inference. Prices do not represent account charges. DeepSeek V4.1 Flash (1017) uses fixed OpenRouter base rates for comparison. Time-of-day price overrides are excluded.",
   "runs": {
     "r6-16f55280a1c8c4ac": {
       "model": "gpt-6.3-astra",
@@ -227,6 +227,22 @@
         "output": 4.4
       },
       "estimated_cost_usd": 22.453502
+    },
+    "r6-22e3cd3e1f3f959e": {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017",
+      "tokens": {
+        "input": 4041719,
+        "cache_read": 19121627,
+        "cache_write": 0,
+        "output": 11746435
+      },
+      "usd_per_million": {
+        "input": 0.15,
+        "cache_read": 0.003,
+        "output": 0.6
+      },
+      "estimated_cost_usd": 7.711484
     }
   }
 }
