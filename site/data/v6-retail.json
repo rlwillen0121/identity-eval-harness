@@ -243,6 +243,22 @@
         "output": 0.6
       },
       "estimated_cost_usd": 7.711484
+    },
+    "r6-cb80fdf1f8f44b63": {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017",
+      "tokens": {
+        "input": 3048597,
+        "cache_read": 15445248,
+        "cache_write": 0,
+        "output": 6411902
+      },
+      "usd_per_million": {
+        "input": 0.15,
+        "cache_read": 0.003,
+        "output": 0.6
+      },
+      "estimated_cost_usd": 4.350766
     }
   }
 }
