@@ -38,7 +38,7 @@ To verify against an independently retained digest, supply `v6 report --run-dir 
 
 ## Estimate retail cost
 
-`v6 cost` prices recorded attempts from their saved ledgers at a frozen pricing table. It makes no provider call, so it also prices runs made through a subscription CLI that bills no dollars. The v6 table is `pricing/v6-pricing-2026-12-09.json`: `pricing/v53-full-pricing-2026-11-28.json` plus a `cache_write_1h_micros_per_million` rate (twice uncached input) on the six `claude-*` rows. Use it for `v6 cost` and for standings. With an older table, a Claude CLI run that records one-hour cache writes has a null estimate with reason `cache_write_1h_rate_not_in_table`.
+`v6 cost` prices recorded attempts from their saved ledgers at a frozen pricing table. It makes no provider call, so it also prices runs made through a subscription CLI that bills no dollars. The v6 table is `pricing/v6-pricing-2026-12-09.json`: `archive/v5.3.1/source/pricing/v53-full-pricing-2026-11-28.json` plus a `cache_write_1h_micros_per_million` rate (twice uncached input) on the six `claude-*` rows. Use it for `v6 cost` and for standings. With an older table, a Claude CLI run that records one-hour cache writes has a null estimate with reason `cache_write_1h_rate_not_in_table`.
 
 ```sh
 target/debug/identitybench v6 cost --runs runs/v6-dev --pricing pricing/v6-pricing-2026-12-09.json
