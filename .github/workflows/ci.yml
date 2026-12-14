@@ -200,7 +200,10 @@ jobs:
         run: cargo test --locked -p ib-cli --bins --examples --no-fail-fast
       - name: Run CLI integration tests
         if: matrix.group == 'integration'
-        run: cargo test --locked -p ib-cli --test '*' --no-fail-fast
+        run: |
+          # Selecting integration targets alone skips Cargo's automatic example build.
+          cargo build --locked -p ib-cli --examples
+          cargo test --locked -p ib-cli --test '*' --no-fail-fast
       - name: Test all other workspace members and validate public Dev
         if: matrix.group == 'libraries'
         run: |
