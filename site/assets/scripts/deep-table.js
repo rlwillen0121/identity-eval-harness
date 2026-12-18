@@ -1,11 +1,12 @@
 import { formatScore, unsafeActions } from './deep-score.js';
 import { compact, duration, escapeHTML as esc, int, pct, usd } from './format.js';
-import { effortLabel, matchesConfiguration } from './filter.js';
+import { AGENT_LABEL, AGENT_NAME, effortLabel, matchesConfiguration } from './filter.js';
 import { vendorLogo } from './logos.js';
 
 const columns = [
   ['rank', '#', 'Overall rank', 'asc'],
   ['name', 'Model', 'Model name', 'asc'],
+  ['agent', 'Agent', 'Agent connection', 'asc'],
   [
     'score',
     'Score / 100',
@@ -13,7 +14,6 @@ const columns = [
     'desc',
   ],
   ['clean', 'Clean solves', 'Companies solved cleanly with zero overgrants and zero access breaks', 'desc'],
-  ['controls', 'Controls', 'Mean IAM domain control pass rate across 72 companies', 'desc'],
   ['unsafe', 'Unsafe actions', 'Breaches plus outages across 72 companies. Lower is better.', 'asc'],
   ['tokens', 'Tokens', 'Total recorded tokens across all 72 companies', 'asc'],
   ['cost', 'Est. cost', 'Estimated retail API cost for recorded tokens', 'asc'],
@@ -24,12 +24,12 @@ function sortValue(entry, key) {
   switch (key) {
     case 'name':
       return entry.name;
+    case 'agent':
+      return entry.transport;
     case 'score':
       return entry.ib_score;
     case 'clean':
       return entry.resolved_slots;
-    case 'controls':
-      return entry.analysis?.macro_cat_acc;
     case 'tokens':
       return entry.analysis?.total_tokens;
     case 'cost':
@@ -47,7 +47,7 @@ function compare(a, b, { key, dir }) {
   const av = sortValue(a, key);
   const bv = sortValue(b, key);
   if (av == null || bv == null) return Number(av == null) - Number(bv == null) || a.rank - b.rank;
-  const delta = key === 'name' ? av.localeCompare(bv, 'en') : av - bv;
+  const delta = ['name', 'agent'].includes(key) ? av.localeCompare(bv, 'en') : av - bv;
   // Stable sort retains the publication's order within equal ranks.
   return (dir === 'desc' ? -delta : delta) || a.rank - b.rank;
 }
@@ -59,7 +59,6 @@ function detailMarkup(entry, scenarios) {
     <div class="model-detail" id="detail-${esc(entry.id)}" role="region" aria-label="${esc(entry.name)} run details">
       <dl class="expanded-metrics">${fields([
         ['Score / 100', formatScore(entry.ib_score)],
-        ['Controls passing', pct(entry.analysis?.macro_cat_acc, 1)],
         ['Activations', int(entry.activations)],
         ['Est. run cost', usd(sortValue(entry, 'cost'))],
       ])}</dl>
@@ -67,6 +66,7 @@ function detailMarkup(entry, scenarios) {
         <div><h3>How the model ran</h3><dl class="detail-figures">${fields([
           ['Model ID', entry.model_id],
           ['Reasoning effort', effortLabel(entry.reasoning_effort)],
+          ['Agent', AGENT_LABEL],
           ['Connection', entry.transport],
           ['Cost basis', entry.analysis.cost_basis === 'retail_proxy' ? 'Retail equivalent' : 'Frozen retail rates'],
           ['Total tokens', int(sortValue(entry, 'tokens'))],
@@ -102,9 +102,9 @@ function rowMarkup(entry, scenarios, rankLabel, expanded, mobileMetric) {
       <button type="button" class="model-name" aria-label="${esc(entry.name)}, ${esc(effortLabel(entry.reasoning_effort))}, ${esc(entry.transport)}" aria-expanded="${expanded}"${expanded ? ` aria-controls="detail-${esc(entry.id)}"` : ''}>${esc(entry.name)}</button>
       <span class="model-subline">${esc(entry.vendor_label)} · ${esc(effortLabel(entry.reasoning_effort))} effort</span>
     </td>
+    <td class="agent-cell">${esc(AGENT_NAME)} <span class="agent-connection">via ${esc(entry.transport)}</span></td>
     <td class="resolution-cell${visibleMetric('score')}"><span class="score-value">${formatScore(ibScore)}</span></td>
     <td class="tasks-cell${visibleMetric('clean')}">${int(entry.resolved_slots)}<small> / ${int(scenarios)}</small></td>
-    <td class="tasks-cell${visibleMetric('controls')}">${pct(entry.analysis?.macro_cat_acc, 1)}</td>
     <td class="error-count${visibleMetric('unsafe')}">${int(unsafeActions(entry))}</td>
     <td class="usage-cell${visibleMetric('tokens')}" title="${int(tokens)} total tokens">${compact(tokens)}</td>
     <td class="usage-cell${visibleMetric('cost')}">${usd(cost)}</td>
@@ -127,8 +127,8 @@ export function mount(root, { entries, scenarios }, store, categories) {
     .join('');
   root.innerHTML = `
     <div class="leaderboard-controls">
-      <label for="model-search" class="sr-only">Search model configurations</label>
-      <input class="model-search" id="model-search" type="search" placeholder="Search models" autocomplete="off" spellcheck="false">
+      <label for="model-search" class="sr-only">Search by model, agent or connection</label>
+      <input class="model-search" id="model-search" type="search" placeholder="Model or agent" autocomplete="off" spellcheck="false">
       <div class="vendor-controls" role="group" aria-label="Filter by provider">
         <button class="vendor-button" type="button" data-vendor="">All</button>${providerButtons}
       </div>
@@ -165,7 +165,7 @@ export function mount(root, { entries, scenarios }, store, categories) {
       const id = button.dataset.vendor;
       button.setAttribute('aria-pressed', String(id ? activeVendors.has(id) : !activeVendors.size));
     }
-    const mobileMetric = ['rank', 'name'].includes(sort.key) ? 'score' : sort.key;
+    const mobileMetric = ['rank', 'name', 'agent'].includes(sort.key) ? 'score' : sort.key;
     for (const header of root.querySelectorAll('th[data-key]')) {
       header.classList.toggle('mobile-result', header.dataset.key === mobileMetric);
       const sorted = header.dataset.key === sort.key;
@@ -262,7 +262,8 @@ function compareRuns(entries, selected, n, categories) {
     }
     dialog.querySelector('.results').innerHTML = [
       line('Score / 100', (e) => e.ib_score, formatScore, false),
-      line('Controls passing', (e) => e.analysis?.macro_cat_acc),
+      line('Agent', () => AGENT_LABEL, esc, false),
+      line('Connection', (e) => e.transport, esc, false),
       line(
         'Clean solves',
         (e) => e.resolved_slots,

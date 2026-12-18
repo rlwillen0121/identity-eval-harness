@@ -3,8 +3,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fullChartData } from '../assets/scripts/charts-v6/full.js';
 import { paretoFrontier } from '../assets/scripts/charts-v6/pareto.js';
-import { leaderboardEntries } from '../assets/scripts/v6.js';
+import { createStore, leaderboardEntries } from '../assets/scripts/v6.js';
 import { mount } from '../assets/scripts/deep-table.js';
+import { matchesConfiguration } from '../assets/scripts/filter.js';
 
 const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const draft = JSON.parse(read('data/v6-deep.json'));
@@ -123,7 +124,76 @@ test('Deep ordering uses exact safety tenths, including negative scores and comp
   assert.deepEqual(models.map(m => m.scores.ib_score), entries.map(e => e.ib_score));
   const frontier = paretoFrontier(models, 'ib_score');
   assert.ok(frontier.every((m, i) => m.usage.estimated_cost_usd > 0 && (!i || m.scores.ib_score > frontier[i - 1].scores.ib_score)));
-  assert.equal(typeof mount, 'function');
+});
+
+test('the leaderboard omits the overall controls percentage from sorting, rows and details', () => {
+  const entry = { ...entries[0], analysis: { ...entries[0].analysis,
+    get macro_cat_acc() { throw new Error('overall controls rate is download-only'); },
+  } };
+  const tbody = { addEventListener() {} };
+  const root = {
+    querySelector: selector => selector === 'tbody' ? tbody : { addEventListener() {} },
+    querySelectorAll: () => [],
+  };
+  const store = {
+    get: () => ({ sort: { key: 'rank', dir: 'asc' }, selected: entry.id, vendors: new Set(), query: '' }),
+    subscribe() {},
+  };
+  mount(root, { ...draft.confirmatory, entries: [entry] }, store, draft.categories);
+  assert.doesNotMatch(root.innerHTML, /data-key="controls"|value="controls"/);
+  assert.doesNotMatch(tbody.innerHTML, /Controls passing/);
+  const columns = root.innerHTML.match(/<th scope="col"/g).length;
+  assert.equal(tbody.innerHTML.split('</tr>')[0].match(/<td /g).length, columns);
+  assert.ok(tbody.innerHTML.includes(`colspan="${columns}"`));
+});
+
+test('table and chart searches match the shared agent and the recorded connection of each run', () => {
+  const { models } = fullChartData(draft);
+  const ids = runs => runs.map(run => run.id);
+  for (const runs of [entries, models]) {
+    const search = query => ids(runs.filter(run => matchesConfiguration(run, { query })));
+    assert.deepEqual(search('identitybench v6'), ids(entries));
+    for (const connection of new Set(entries.map(entry => entry.transport))) {
+      assert.match(connection, /\S/);
+      const expected = ids(entries.filter(entry => entry.transport === connection));
+      assert.deepEqual(search(connection), expected);
+      assert.deepEqual(search(`IdentityBench via ${connection}`), expected);
+    }
+  }
+  const entry = entries[0];
+  const model = models.find(candidate => candidate.id === entry.id);
+  for (const query of [entry.name, entry.model_id, entry.vendor_label, entry.transport_id,
+    entry.reasoning_effort, entry.id]) {
+    assert.equal(matchesConfiguration(entry, { query }), true);
+    assert.equal(matchesConfiguration(model, { query }), true);
+  }
+  assert.equal(matchesConfiguration(entry, { query: entry.transport, vendors: new Set(['other-vendor']) }), false);
+});
+
+test('Agent appears beside Model and groups connections without changing ranks or hiding the mobile score', () => {
+  const runs = [
+    { id: 'codex-later', transport: 'Codex CLI', rank: 3 },
+    { id: 'claude-later', transport: 'Claude CLI', rank: 4 },
+    { id: 'claude-first', transport: 'Claude CLI', rank: 1 },
+    { id: 'codex-first', transport: 'Codex CLI', rank: 2 },
+  ].map(run => ({ ...entries[0], ...run }));
+  const tbody = { addEventListener() {} };
+  const root = {
+    querySelector: selector => selector === 'tbody' ? tbody : { addEventListener() {} },
+    querySelectorAll: () => [],
+  };
+  const store = createStore({ sort: { key: 'agent', dir: 'asc' }, selected: 'claude-first', vendors: new Set(), query: '' });
+  mount(root, { ...draft.confirmatory, entries: runs }, store, draft.categories);
+  const order = () => [...tbody.innerHTML.matchAll(/data-model-id="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual([...root.innerHTML.matchAll(/data-key="([^"]+)"/g)].slice(0, 4).map(m => m[1]),
+    ['rank', 'name', 'agent', 'score']);
+  assert.match(root.innerHTML, /<option value="agent">Agent<\/option>/);
+  assert.match(tbody.innerHTML, /class="agent-cell">IdentityBench .*via Claude CLI/);
+  assert.match(tbody.innerHTML, /<dt>Agent<\/dt><dd>IdentityBench v6<\/dd>/);
+  assert.match(tbody.innerHTML, /class="resolution-cell mobile-result"/);
+  assert.deepEqual(order(), ['claude-first', 'claude-later', 'codex-first', 'codex-later']);
+  store.set({ sort: { key: 'agent', dir: 'desc' } });
+  assert.deepEqual(order(), ['codex-first', 'codex-later', 'claude-first', 'claude-later']);
 });
 
 test('the v6 line connects observed frontier dots directly and stops at the last run', async () => {
