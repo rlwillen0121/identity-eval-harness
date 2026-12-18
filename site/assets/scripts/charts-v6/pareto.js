@@ -26,7 +26,6 @@ const METRICS = [
 const SCORE_METRICS = [
   { id: 'ib_score', label: 'Score / 100', tooltipLabel: (n) => `IdentityBench Score (${n} companies)`, format: (m) => formatScore(m.scores.ib_score) },
   { id: 'g_srr', label: 'Clean solve rate', tooltipLabel: (n) => `Clean solve rate (${n} companies)`, format: (m) => gSrrPct(m.scores?.g_srr) },
-  { id: 'macro_cat_acc', label: 'Control pass rate', tooltipLabel: (n) => `Controls passing across ${n} companies`, format: (m) => pct(m.scores?.macro_cat_acc, 1) },
 ];
 
 function formatTaskTime(seconds) {
@@ -96,16 +95,6 @@ function logAxis(metric, observedMin, observedMax) {
   return { domain: [min, max], ticks: selected };
 }
 
-function scoreAxis(metric, models) {
-  if (metric.id === 'macro_cat_acc') {
-    const observedMin = Math.min(...models.map((model) => model.scores[metric.id]));
-    const floor = Math.max(0, Math.floor(observedMin * 10) / 10 - 0.1);
-    const min = floor >= 1 ? 0.9 : floor;
-    return { min, count: 4, zoomed: min > 0 };
-  }
-  return { min: 0, count: 4, zoomed: false };
-}
-
 function labelPlan(models, frontier, metric, width) {
   const byRank = models.slice().sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   const cheapest = models.slice().sort((a, b) => valueOf(a, metric.field) - valueOf(b, metric.field))[0];
@@ -132,7 +121,7 @@ export function mount(root, data, store) {
   let metric = METRICS.find(m => models.every(row => valueOf(row, m.field) > 0)) ?? METRICS[0];
   let scoreMetric = SCORE_METRICS[0];
   const view = chart(root, 'Score vs. cost', '', store, ({ width, canvas, tip, header, sub }) => {
-    const score = scoreMetric.id === 'ib_score' ? 'Score' : scoreMetric.id === 'macro_cat_acc' ? 'Control pass rate' : scoreMetric.label;
+    const score = scoreMetric.id === 'ib_score' ? 'Score' : scoreMetric.label;
     header.querySelector('.chart-title').textContent = `${score} vs. ${metric.title}`;
     sub.className = 'chart-resource-key';
     const swatch = document.createElement('i');
@@ -166,14 +155,12 @@ export function mount(root, data, store) {
     const observedMax = Math.max(...values);
     const { domain, ticks: xTicks } = logAxis(metric, observedMin, observedMax);
     const x = log(domain, [plot.left + 8, plot.right - 8]);
-    const yBounds = scoreAxis(scoreMetric, positive);
     const indexed = scoreMetric.id === 'ib_score';
     const ceiling = indexed ? 100 : 1;
-    const y = linear([yBounds.min, ceiling], [plot.bottom, plot.top + 24]);
+    const y = linear([0, ceiling], [plot.bottom, plot.top + 24]);
     const frontier = paretoFrontier(positive, scoreMetric.id, metric.field);
     const svg = svgCanvas(canvas, width, 334, `Scatter plot of ${scoreMetric.label.toLowerCase()} across ${data.scenarios ?? 72} companies against ${metric.accessibleLabel.toLowerCase()} for ${positive.length} configurations.`);
-    yAxis(svg, plot, y, ticks(yBounds.min, ceiling, yBounds.count), (v) => indexed ? num(v, 0) : pct(v, 0));
-    if (yBounds.zoomed) notes.push(`Vertical scale starts at ${pct(yBounds.min, 0)}.`);
+    yAxis(svg, plot, y, ticks(0, ceiling, 4), (v) => indexed ? num(v, 0) : pct(v, 0));
     showNotes();
     for (const v of xTicks) {
       svg.append(

@@ -13,7 +13,10 @@ assert.ok(!existsSync(file('data/leaderboard.json')), 'Keep archived rankings ou
 const html = read('index.html');
 assert.match(html, /src="\/assets\/scripts\/v6\.js/);
 assert.match(html, /href="\/data\/v6-deep\.json" download/);
-for (const [, url] of html.matchAll(/(?:href|src)="(\/(?:assets|data)\/[^"?]+)(?:\?[^"]*)?"/g)) {
-  assert.ok(existsSync(file(url.slice(1))), 'Missing asset ' + url);
+for (const page of [html, read('run/index.html'), read('tasks/index.html')]) {
+  for (const [, url] of page.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)) {
+    const path = url.slice(1) + (url.endsWith('/') ? 'index.html' : '');
+    assert.ok(existsSync(file(path)), 'Missing page or asset ' + url);
+  }
 }
 console.log('Deep site checked with %d runs', data.confirmatory.entries.length);

@@ -1,0 +1,92 @@
+.site-nav a[aria-current] { color: var(--accent-ink); background: var(--wash); font-weight: 600; }
+.guide-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: 9px; border: 1px solid var(--axis); background: var(--surface);
+  padding: 10px 16px; font-size: 14px; font-weight: 550; text-decoration: none;
+}
+.action:hover { border-color: var(--accent); }
+.action.primary { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.action.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+.prompt-mark { font: 600 15px/1 var(--mono); letter-spacing: -2px; margin-right: 2px; }
+.guide-intro { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 24px; }
+.guide-intro h1 { margin: 0; }
+.guide-intro .hero-description { grid-column: 1; max-width: 76ch; }
+.guide-intro .action { grid-column: 2; grid-row: 1 / 3; }
+.run-layout, .task-toolbar { border-top: 1px solid var(--rule); }
+.run-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: clamp(32px, 6vw, 92px); align-items: start; padding-top: 36px; }
+.run-picker { position: sticky; top: 24px; padding: 20px; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; font-size: 13px; }
+.run-picker label, .run-link, #task-link { color: var(--accent-ink); font-weight: 600; }
+.run-picker label { color: var(--ink); }
+.run-picker select { display: block; width: 100%; margin-block: 8px; }
+.run-picker p { color: var(--ink-2); margin-bottom: 10px; }
+.run-picker hr { margin: 18px 0; border: 0; border-top: 1px solid var(--rule); }
+.run-picker p:last-child, .steps section > :last-child { margin: 0; }
+.steps { counter-reset: step; max-width: 740px; min-width: 0; }
+.steps section { counter-increment: step; padding: 0 0 34px; }
+.steps section + section { border-top: 1px solid var(--rule); padding-top: 34px; }
+.steps h2, .task-pair h2 { margin-bottom: 10px; font-size: clamp(26px, 2.6vw, 32px); }
+.steps h2::before { content: counter(step, decimal-leading-zero); font: 500 14px var(--mono); color: var(--accent-ink); margin-right: 14px; vertical-align: middle; }
+.steps p, .continuity, .company p { color: var(--ink-2); text-wrap: pretty; }
+.steps details + details { margin-top: 10px; }
+.company details { flex-basis: 100%; font-size: 13px; }
+.company details p { margin-top: 10px; }
+.company details ul { margin-top: 4px; }
+.company details code { font-family: var(--mono); overflow-wrap: anywhere; }
+.steps summary, .company summary { cursor: pointer; color: var(--accent-ink); font-size: 14px; font-weight: 550; }
+.steps details p { margin-top: 14px; font-size: 14px; }
+.hint { color: var(--ink-2); font-size: 13px; }
+.hint.required { color: var(--ink); padding-left: 12px; border-left: 3px solid var(--accent); }
+.steps code { font: 0.92em/1.7 var(--mono); }
+.command { position: relative; margin: 0 0 16px; background: #132033; color: #e1efff; border: 1px solid #ffffff1f; border-radius: 12px; font-size: 14px; }
+.command code { display: block; padding: 18px 84px 18px 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.command button { position: absolute; top: 12px; right: 12px; color: #e1efff; font: 500 12px var(--sans); background: #ffffff0d; border: 1px solid #ffffff38; border-radius: 6px; padding: 7px 9px; }
+.command button:hover { background: #ffffff21; }
+.task-toolbar { padding: 20px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.task-toolbar input, .task-toolbar select, .run-picker select {
+  font: 14px var(--sans); padding: 10px 12px; min-height: 42px; border: 1px solid var(--axis); border-radius: 9px;
+  color: var(--ink); background: var(--surface); max-width: 100%;
+}
+.task-toolbar input { width: 310px; }
+.task-toolbar button { color: var(--accent-ink); border: 0; font-size: 13px; }
+#pair-count { font: 12px var(--mono); color: var(--muted); margin-left: auto; }
+.task-pair { padding: 30px 0 36px; border-top: 1px solid var(--rule); }
+.industry { display: block; margin-bottom: 10px; font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); }
+.company-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.company { padding: 22px 24px; border: 1px solid var(--rule); background: var(--surface); border-radius: 14px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 12px; }
+.company:target { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.company h3 { font: 600 17px/1.4 var(--sans); margin: 0; }
+.company h3 a, .run-link, #task-link { text-decoration: none; }
+.company h3 a:hover, .run-link:hover, #task-link:hover { text-decoration: underline; }
+.company .posture { font: 12px var(--mono); color: var(--ink-2); margin-left: auto; }
+.company p { flex-basis: 100%; margin: 0; }
+.company ul { width: 100%; display: flex; flex-wrap: wrap; list-style: none; gap: 6px 12px; font-size: 12px; margin: 0; padding: 0; color: var(--ink-2); }
+.company b { color: var(--accent-ink); font: 500 12px var(--mono); }
+.run-link { flex-basis: 100%; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 13px; }
+@media (min-width: 800px) and (max-width: 1100px) {
+  .site-header .updated { display: none; }
+  .site-nav a { padding-inline: 7px; }
+}
+@media (max-width: 840px) {
+  .run-layout, .guide-intro { display: block; }
+  .guide-intro h1 { margin-bottom: 12px; }
+  .guide-intro .action { margin-top: 18px; }
+  .run-layout { padding-top: 22px; }
+  .run-picker { position: static; margin-bottom: 28px; }
+  .company-grid { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 640px) {
+  .task-toolbar input { width: 100%; }
+  .task-toolbar select, .task-toolbar input, .run-picker select { font-size: 16px; }
+  .task-toolbar select { flex: 1 0 100%; }
+  .company { padding: 18px; gap: 10px; }
+  .company .posture { margin-left: 0; }
+  .action { padding: 10px 12px; font-size: 13px; gap: 8px; }
+  .command code { padding: 50px 14px 16px; }
+  .command { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .guide-actions { gap: 6px; }
+  .guide-actions .action { font-size: 12px; padding-inline: 9px; }
+  .guide-actions .prompt-mark { display: none; }
+}

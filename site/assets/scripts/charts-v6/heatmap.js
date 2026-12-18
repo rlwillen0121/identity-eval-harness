@@ -78,7 +78,7 @@ export function heatmap(root, data, store, { title, subtitle, empty, columns, ra
           fill: color?.fill ?? 'var(--wash)', stroke: 'none',
           class: color ? 'chart-heat-cell' : 'chart-heat-cell chart-heat-unavailable',
           'aria-hidden': 'true' });
-        const label = text(x + w / 2, y + 17, color ? pct(rate, col.id === 'overall' ? 1 : 0) : '',
+        const label = text(x + w / 2, y + 17, color ? pct(rate, 0) : '',
           { 'text-anchor': 'middle', class: 'chart-cell-label', 'aria-hidden': 'true' });
         if (color) label.style.fill = color.ink;
         cell.addEventListener('pointerenter', () => {

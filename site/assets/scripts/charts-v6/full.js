@@ -1,6 +1,6 @@
-import { mount as pareto } from './pareto.js?v=5';
-import { mount as safety } from './safety.js?v=5';
-import { mount as categories } from './categories.js?v=4';
+import { mount as pareto } from './pareto.js?v=6';
+import { mount as safety } from './safety.js?v=6';
+import { mount as categories } from './categories.js?v=5';
 
 export function fullChartData({ confirmatory, categories = [], regimes = [] }) {
   const scenarios = confirmatory?.scenarios;
