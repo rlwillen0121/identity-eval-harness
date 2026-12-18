@@ -43,10 +43,9 @@ test('the guide defaults to a local reference and never uses arbitrary URL input
     assert.equal(companyFor(id).id, 'meridian');
   }
   const guide = read('run/index.html');
-  const snippets = [...guide.matchAll(/<pre class="command"><code>([\s\S]*?)<\/code>/g)]
-    .map(match => match[1].replace(/<[^>]+>/g, ''));
+  const snippets = Array.from(guide.matchAll(/<pre class="command"><code>([\s\S]*?)<\/code>/g), ([, code]) => code);
   const commands = snippets.join('\n');
-  assert.match(commands, /v6 run --company meridian --reference --out "\$out"/);
+  assert.ok(commands.includes('v6 run --company <span data-company>meridian</span> --reference --out "$out"'));
   assert.match(commands, /v6 report --run-dir "\$out"/);
   assert.match(commands, /v6 validate --suite v6_dev/);
   assert.doesNotMatch(commands, /--model|--ranked|--operator-pack/);
