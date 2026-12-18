@@ -197,7 +197,9 @@ jobs:
         run: cargo build --locked -p ib-cli
       - name: Test the CLI
         if: matrix.group == 'cli'
-        run: cargo test --locked -p ib-cli --bins --examples --no-fail-fast
+        # Seal tests write and immediately execute private generator copies.
+        # Avoid concurrent forks inheriting a writable descriptor on Linux.
+        run: cargo test --locked -p ib-cli --bins --examples --no-fail-fast -- --test-threads=1
       - name: Run CLI integration tests
         if: matrix.group == 'integration'
         run: |
