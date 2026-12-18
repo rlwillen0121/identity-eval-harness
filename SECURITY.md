@@ -2,7 +2,7 @@
 
 ## Supported surface
 
-The active public surface is the static v6 Deep site and its model-level aggregate data. The frozen v6 implementation is separately pinned at commit [`7c8695edf1b515689c28346cfa186bdada29027f`](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f). The retired native Rust v5.3.1 workspace is preserved under [`archive/v5.3.1/source/`](archive/v5.3.1/source/) for offline reproduction; it does not receive new live evaluations. Earlier generations are historical artifacts.
+The supported surface includes the Rust v6 workspace, the v6 Deep site and its model-level aggregate data. The frozen v6 implementation is separately pinned at commit [`7c8695edf1b515689c28346cfa186bdada29027f`](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f). The retired native Rust v5.3.1 workspace is preserved under [`archive/v5.3.1/source/`](archive/v5.3.1/source/) for offline reproduction; it does not receive new live evaluations. Earlier generations are historical artifacts.
 
 For a site or public-results issue, include the page URL, aggregate snapshot date, and affected model if relevant. Keep private run records and credentials out of reports.
 

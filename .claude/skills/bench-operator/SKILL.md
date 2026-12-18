@@ -8,7 +8,7 @@ description: >-
 
 # Archived IdentityBench Operator
 
-The v5.3.1 native Rust harness and its published artifacts are archived under `archive/v5.3.1/source/` and `archive/v5.3.1/site/`. This role supports offline reproduction and validation only. Do not start new v5.3 or earlier evaluations. The active v6 implementation is separately pinned at `7c8695edf1b515689c28346cfa186bdada29027f`; follow its own instructions for any active-version work.
+The v5.3.1 harness and board are archived for offline reproduction only. For the active Rust workspace follow [v6 Dev](../../../docs/v6-dev.md), the [ranked runbook](../../../docs/v6-ranked-runbook.md) and root AGENTS.md. Preserve the [frozen r6 source](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f).
 
 ## Hard rules
 

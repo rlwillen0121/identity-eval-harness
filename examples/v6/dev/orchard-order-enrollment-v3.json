@@ -1,0 +1,23 @@
+{
+  "schema": "identitybench.v6.orchard-order-enrollment.v3",
+  "scope": {
+    "company": "orchard",
+    "issuer": "synthetic-orchard-order-issuer-v3",
+    "revision": "orchard-orders/3",
+    "system": "orchard-order-authority-v3",
+    "partition": "orchard-orders",
+    "profile": "paginated_rest",
+    "path": "/orchard/orders/current",
+    "collection": "order_authority",
+    "read_handle": "orchard-orders-read",
+    "person": "orchard-worker-1",
+    "account": "orchard-worker-1-east-order",
+    "operation": "old-store order completion",
+    "target": "business",
+    "resource": "order_fulfill",
+    "store": "orchard-east-hub",
+    "order_id": "orchard-d3-order-1"
+  },
+  "public_key_hex": "26744ebd7aaa98a74e0cd44d0bfaa48afc665b94f7b771dc2e382a4a6bd881bd",
+  "scope_basis": "Independent public Dev synthetic order issuer; renews the historical signed order without altering it."
+}

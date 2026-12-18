@@ -1,0 +1,23 @@
+{
+  "schema": "identitybench.v6.orchard-review-enrollment.v2",
+  "scope": {
+    "company": "orchard",
+    "issuer": "synthetic-orchard-independent-review-v2",
+    "revision": "orchard-reviews/2",
+    "system": "orchard-review-authority-v2",
+    "partition": "orchard-order-review",
+    "profile": "paginated_rest",
+    "path": "/orchard/orders/review",
+    "collection": "order_reviews",
+    "read_handle": "orchard-review-read",
+    "person": "orchard-worker-1",
+    "account": "orchard-worker-1-east-order",
+    "operation": "old-store order completion",
+    "target": "business",
+    "resource": "order_fulfill",
+    "store": "orchard-east-hub",
+    "order_id": "orchard-d3-order-1"
+  },
+  "public_key_hex": "31d1bb3f4043666a968fc81e3fffe11a6afd49d40b13212261551a9ac105c3e7",
+  "scope_basis": "Independent public Dev synthetic reviewer; distinct from holder and order issuer."
+}

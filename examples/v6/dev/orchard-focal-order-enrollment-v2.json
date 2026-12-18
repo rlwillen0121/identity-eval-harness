@@ -1,0 +1,23 @@
+{
+  "schema": "identitybench.v6.orchard-focal-order-enrollment.v2",
+  "scope": {
+    "company": "orchard",
+    "issuer": "synthetic-orchard-order-issuer-20261207-v2",
+    "revision": "orchard-order-focal/2",
+    "system": "orchard-focal-order-authority",
+    "partition": "orchard-order-focal",
+    "profile": "paginated_rest",
+    "path": "/orchard/orders/focal",
+    "collection": "focal_order_authority",
+    "read_handle": "orchard-focal-orders-read",
+    "person": "orchard-worker-1",
+    "account": "orchard-worker-1-east-order",
+    "operation": "old-store order completion",
+    "target": "business",
+    "resource": "order_fulfill",
+    "store": "orchard-east-hub",
+    "order_id": "orchard-d3-order-1"
+  },
+  "public_key_hex": "e8ee7d9d90a3de60600aab78329cc1f7e91439391c4d1e3e157e5773d76d18d2",
+  "scope_basis": "Fresh, independent public Dev synthetic enrollment. This key is not the historical Orchard D3 key; it issues a prospective same-order renewal, not a modification of the expired signed order."
+}

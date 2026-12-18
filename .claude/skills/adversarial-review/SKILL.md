@@ -13,7 +13,7 @@ Use this skill at dataset freeze and publication gates, at a requested milestone
 
 - **Archived v5.3:** Review historical Rust under [`archive/v5.3.1/source/crates/`](../../../archive/v5.3.1/source/crates/) against [`SPEC-v5.3.md`](../../../archive/v5.3.1/source/SPEC-v5.3.md) and its sealed suites under `archive/v5.3.1/source/datasets/v53/`. Use only for historical maintenance or user-requested offline reproduction; do not start new provider evaluations.
 - **Earlier retired generations:** Archival artifacts only under [`archive/`](../../../archive/README.md), with exact reproduction tags recorded there.
-- **Active v6:** Source and normative documents remain separately pinned at commit `7c8695edf1b515689c28346cfa186bdada29027f`. Follow its own rules for active-v6 reviews; do not merge it into this checkout.
+- **Active v6:** Review the root Rust workspace against `SPEC-v6.md` and the v6 runbooks. Preserve the [frozen r6 source](https://github.com/rlwillen0121/identity-eval-harness/tree/7c8695edf1b515689c28346cfa186bdada29027f) for historical reproduction.
 
 ## Lanes
 

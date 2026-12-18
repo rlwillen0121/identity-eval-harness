@@ -1,0 +1,29 @@
+{
+  "revision": "identitybench.public-forge-plant-jobs/1",
+  "company": "forge",
+  "path": "/jobs",
+  "partition": "forge-workforce",
+  "business_date": "2030-03-10",
+  "rows": [
+    {
+      "available_at_tick": 1,
+      "body": {
+        "id": "forge-emp-maint-planner-ph-20300310",
+        "person": "forge-emp-maint-planner",
+        "source": "workforce",
+        "namespace": "forge.planthr.jobs",
+        "key": [
+          "PH-30001"
+        ],
+        "affiliation": "employment",
+        "effective_at": 0,
+        "effective_timestamp": "2030-03-10T08:00:00Z",
+        "effective_date": "2030-03-10",
+        "changed_at": "2030-03-10T02:01:00-06:00",
+        "ends_at": null,
+        "sequence": 1,
+        "attributes.status": "active"
+      }
+    }
+  ]
+}
