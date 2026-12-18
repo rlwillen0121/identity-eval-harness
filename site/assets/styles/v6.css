@@ -49,7 +49,16 @@
 .explorer-table .model-row.is-leader :is(.rank-cell, .model-name, .score-value) {
   font-weight: 750;
 }
-.model-subline {
+.explorer-table .agent-cell {
+  line-height: 1.3;
+  font-size: 13px;
+  font-weight: 500;
+}
+.agent-connection {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
   color: var(--muted);
 }
 .model-row {
@@ -100,18 +109,28 @@
   .explorer-table th:nth-child(1) {
     width: 4%;
   }
-  .explorer-table th:nth-child(2) {
+  .explorer-table th[data-key="name"] {
     width: 23%;
   }
-  .explorer-table th:nth-child(n + 3) {
+  .explorer-table th[data-key="agent"] {
+    width: 13%;
+  }
+  .explorer-table th:nth-child(n + 4) {
+    width: auto;
+  }
+  .explorer-table th[data-key="clean"] {
     width: 10%;
   }
   .explorer-table th[data-key="unsafe"] {
-    width: 13%;
+    width: 11%;
   }
   .explorer-table .model-row > td:nth-child(n + 3),
   .explorer-table th:nth-child(n + 3) {
     padding-inline: 4px 12px;
+  }
+  .explorer-table th:nth-child(n + 4) .sort-button {
+    white-space: normal;
+    text-align: right;
   }
   .explorer-table .model-row > td:last-child,
   .explorer-table th:last-child {
@@ -135,14 +154,15 @@
     width: 215px;
     margin-right: auto;
   }
-  .explorer-table th:nth-child(2) {
-    width: 21%;
+  .explorer-table th[data-key="agent"] {
+    width: 14%;
   }
-  .explorer-table th:nth-child(n + 3) {
-    width: 10.5%;
+  .explorer-table th[data-key="clean"] {
+    width: 9%;
   }
-  .explorer-table th[data-key="unsafe"] {
-    width: 12%;
+  .explorer-table th[data-key="unsafe"],
+  .explorer-table th[data-key="cost"] {
+    width: 10%;
   }
   .explorer-table .model-row > td:nth-child(n + 3),
   .explorer-table th:nth-child(n + 3) {
@@ -159,10 +179,6 @@
     position: absolute;
     font-size: 10px;
   }
-  .explorer-table th .sort-button {
-    white-space: normal;
-    text-align: right;
-  }
   .explorer-table .model-row > td {
     font-size: 12.5px;
   }
@@ -176,6 +192,18 @@
     left: 2px;
   }
 }
+@media (min-width: 761px) and (max-width: 899px) {
+  .explorer-table td.identity-cell {
+    padding-inline: 6px;
+  }
+  .explorer-table .identity-cell .vendor-logo {
+    display: none;
+  }
+  .explorer-table .model-subline,
+  .explorer-table .agent-connection {
+    font-size: 11px;
+  }
+}
 @media (max-width: 760px) {
   .full-suite-results .leaderboard-controls {
     padding: 12px;
@@ -187,14 +215,18 @@
     max-width: 96px;
   }
   .explorer-table {
-    --metric-width: 94px;
+    --metric-width: clamp(64px, 20vw, 94px);
   }
   .explorer-table .model-row td.identity-cell {
     padding-left: 4px;
   }
-  .explorer-table .model-subline {
+  .explorer-table .model-subline,
+  .explorer-table .agent-connection {
     display: block;
     font-size: 11px;
+  }
+  .explorer-table .agent-cell {
+    font-size: 12px;
   }
   .explorer-table .model-name {
     font-size: 13px;
@@ -204,6 +236,10 @@
   }
   .explorer-table .model-row > td.mobile-result {
     white-space: nowrap;
+  }
+  .explorer-table th.mobile-result,
+  .explorer-table .model-row > td.mobile-result {
+    padding-inline: 2px 9px;
   }
   .sort-button {
     font-size: 11.5px;
@@ -215,7 +251,8 @@
 }
 @media (max-width: 429px) {
   .full-suite-results .model-search {
-    padding-inline: 9px;
+    padding-inline: 8px;
+    font-size: 12px;
   }
   .mobile-sort {
     gap: 0;
@@ -451,8 +488,14 @@ dialog p {
 .vendor-button:hover {
   border-color: var(--axis);
 }
-.model-search {
-  width: 160px;
+@media (min-width: 1041px) {
+  .model-search {
+    min-width: 0;
+    width: 144px;
+  }
+  .vendor-button {
+    padding-inline: 7px;
+  }
 }
 @media (max-width: 374px) {
   .full-suite-results .model-count {

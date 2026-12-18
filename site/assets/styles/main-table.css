@@ -136,18 +136,18 @@
   .safety-sub { overflow-wrap: anywhere; }
 }
 
-/* Keep the five comparison columns on the same numeric grid. */
+/* Rank, model and agent are left-aligned. The remaining columns are numeric. */
 .full-suite-results .leaderboard-controls { padding-block: 14px; }
 .explorer-table th:nth-child(1) { width: 5%; }
 .explorer-table th:nth-child(2) { width: 27%; }
-.explorer-table th:nth-child(n+3) { width: 13.6%; text-align: right; }
-.explorer-table .model-row > td:nth-child(n+3), .explorer-table th:nth-child(n+3) { text-align: right; padding-inline: 8px 16px; }
+.explorer-table .model-row > td:nth-child(n+4), .explorer-table th:nth-child(n+4) { text-align: right; padding-inline: 8px 16px; }
 .explorer-table .model-row > td { height: 50px; padding-block: 6px; }
 .explorer-table .usage-cell, .explorer-table .error-count { white-space: nowrap; }
 .explorer-table .score-value { font-weight: 600; }
 .explorer-table .score-value.negative { color: var(--critical); }
+.explorer-table .model-name { display: inline-flex; align-items: center; max-width: 100%; }
 .explorer-table .model-name::after {
-  content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 2px 3px 8px;
+  content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 8px;
   border: solid var(--muted); border-width: 0 1px 1px 0; transform: rotate(-45deg);
 }
 .explorer-table .model-name[aria-expanded="true"]::after { transform: rotate(45deg); }
@@ -172,13 +172,13 @@
   .explorer-table { display: block; --metric-width: 78px; }
   .explorer-table thead, .explorer-table tbody { display: block; }
   .explorer-table:has(th.mobile-result[data-key="violations"]) { --metric-width: 100px; }
-  .explorer-table thead tr, .explorer-table .model-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) var(--metric-width); }
+  .explorer-table thead tr, .explorer-table .model-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) clamp(92px, 27%, 140px) var(--metric-width); }
   .explorer-table th:nth-child(n), .explorer-table .model-row > td:nth-child(n) {
     width: auto; height: auto; text-align: left; padding: 10px 5px; align-content: center;
   }
   .explorer-table th:first-child, .explorer-table .model-row > td:first-child { padding-left: 10px; }
   .explorer-table th.mobile-result, .explorer-table .model-row > td.mobile-result { padding-right: 12px; text-align: right; }
-  .explorer-table th:nth-child(n+3):not(.mobile-result), .explorer-table .model-row > td:nth-child(n+3):not(.mobile-result),
+  .explorer-table th:nth-child(n+4):not(.mobile-result), .explorer-table .model-row > td:nth-child(n+4):not(.mobile-result),
   .explorer-table .identity-cell .vendor-logo, .explorer-table .model-subline { display: none; }
   .explorer-table .detail-row, .explorer-table .detail-row > td, .explorer-table .empty-row, .explorer-table .empty-row > td { display: block; }
   .explorer-table .model-detail { padding: 16px; margin: 6px; }
