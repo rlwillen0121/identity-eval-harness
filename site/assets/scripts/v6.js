@@ -1,5 +1,5 @@
 import { int, date } from './format.js?v=4';
-import { mount as mountFullTable } from './deep-table.js?v=6';
+import { mount as mountFullTable } from './deep-table.js?v=8';
 import { mountAnalysis } from './charts-v6/full.js?v=5';
 
 function sameStoreValue(key, left, right) {
