@@ -9,5 +9,7 @@ try {
 
 // Hold the data-driven sections back until the results are in place (see main.js), so the
 // headline is never seen changing. The timer is a safety net if the module fails to run.
-document.documentElement.classList.add('is-loading');
-setTimeout(() => document.documentElement.classList.remove('is-loading'), 4000);
+if (document.currentScript.hasAttribute('data-wait')) {
+  document.documentElement.classList.add('is-loading');
+  setTimeout(() => document.documentElement.classList.remove('is-loading'), 4000);
+}

@@ -26,17 +26,14 @@ export function mount(root, data, store) {
     empty: 'No full-suite results by IAM domain are available yet.',
     scrollLabel: 'columns',
     columnWidth: 90,
-    columns: [
-      { id: 'overall', lines: ['Overall', 'controls', 'n = ' + data.scenarios], title: 'Overall control pass rate' },
-      ...(data.categories ?? []).map((col) => {
-        const lines = headings[col.id];
-        return {
-          id: col.id,
-          lines: [...(lines ?? [col.short]), 'n = ' + col.companies],
-          title: (lines?.join(' ') ?? col.title) + ' (' + col.companies + ' companies)',
-        };
-      }),
-    ],
-    rates: (model) => ({ ...model.scores.category_pass_rates, overall: model.scores.macro_cat_acc }),
+    columns: (data.categories ?? []).map((col) => {
+      const lines = headings[col.id];
+      return {
+        id: col.id,
+        lines: [...(lines ?? [col.short]), 'n = ' + col.companies],
+        title: (lines?.join(' ') ?? col.title) + ' (' + col.companies + ' companies)',
+      };
+    }),
+    rates: (model) => model.scores.category_pass_rates,
   });
 }

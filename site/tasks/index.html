@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Explore tasks · IdentityBench v6 Dev</title>
+    <meta name="description" content="Compare public IdentityBench Dev assignments in six industries. See how access policies, constraints and IAM domains change between companies." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://identitybench.ai/tasks/" />
+    <script src="/assets/scripts/theme-init.js?v=2"></script>
+    <link rel="stylesheet" href="/assets/styles/tokens.css" />
+    <link rel="stylesheet" href="/assets/styles/base.css" />
+    <link rel="stylesheet" href="/assets/styles/v6.css?v=10" />
+    <link rel="stylesheet" href="/assets/styles/guide.css" />
+    <script type="module" src="/assets/scripts/tasks.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="container">
+      <header class="site-header">
+        <a class="wordmark" href="/"
+          ><svg class="brand-mark" viewBox="7 3 18 22" aria-hidden="true" focusable="false">
+            <path d="M8 24V8h4v16zm6 0V13h4v11zm6 0V4h4v20z" /></svg
+          >IdentityBench</a
+        >
+        <span class="version">v6 Dev</span>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/#leaderboard">Leaderboard</a>
+          <a href="/run/">Run</a>
+          <a href="/tasks/" aria-current="page">Tasks</a>
+          <a href="/#analysis">Charts</a>
+          <a href="/#method">Method</a>
+          <a class="site-nav-github" href="https://github.com/rlwillen0121/identity-eval-harness">GitHub</a>
+        </nav>
+        <button
+          class="theme-toggle"
+          id="theme-toggle"
+          type="button"
+          aria-label="Switch theme"
+          title="Switch theme"
+        ></button>
+      </header>
+      <main id="content">
+        <header class="hero guide-intro">
+          <h1>Explore the tasks</h1>
+          <p class="hero-description">Six industries, 12 public companies. Compare the same access decision under two different policies. Each task tests three identity domains, with 15 minutes of simulated time to apply revocations.</p>
+          <a class="action primary" href="/run/"><span class="prompt-mark" aria-hidden="true">&gt;_</span>Run the benchmark</a>
+        </header>
+        <div class="task-toolbar">
+          <input type="search" id="task-search" placeholder="Search companies or policies" aria-label="Search companies or policies" />
+          <select id="domain" aria-label="Filter pairs by domain"><option value="">All domains</option></select>
+          <button id="reset" hidden>Clear filters</button>
+          <span id="pair-count" role="status"></span>
+        </div>
+        <noscript>Enable JavaScript to compare tasks, or read the <a href="https://github.com/rlwillen0121/identity-eval-harness/tree/main/examples/v6/dev">public company inventory</a>.</noscript>
+        <div id="pairs"></div>
+        <p id="no-match" hidden>No matching pairs. Try another company or clear the filters.</p>
+        <p class="hint">Both companies stay together when one matches. These are public practice tasks. The <a href="/#analysis">Deep charts</a> report aggregate results for a separate set of 72 private companies.</p>
+      </main>
+      <footer class="site-footer">
+        <p>IdentityBench v6 Dev · Public synthetic companies, separate from the private Deep leaderboard.</p>
+        <a href="https://github.com/rlwillen0121/identity-eval-harness/blob/main/docs/v6-dev.md">Developer documentation ↗</a>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 import { scoreIndex, formatScore, unsafeActions } from '../deep-score.js';
-import { int, pct } from '../format.js';
+import { int } from '../format.js';
 import { chart, linear, scatter, svgCanvas, text, yAxis } from './svg.js';
 
 export function mount(root, data, store) {
@@ -47,7 +47,6 @@ export function mount(root, data, store) {
           ['Unsafe actions', int(errors(m))],
           ['IdentityBench Score', formatScore(m.scores.ib_score)],
           ['Clean solves', `${int(Math.round((m.scores?.g_srr ?? 0) * scenarios))}/${int(scenarios)}`],
-          ['Controls passing', pct(m.scores?.macro_cat_acc, 1)],
         ],
       };
     });
