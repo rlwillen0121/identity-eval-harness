@@ -1,8 +1,8 @@
 {
-  "as_of": "2026-12-13",
+  "as_of": "2026-12-21",
   "currency": "USD",
   "open_weight_catalog": "https://openrouter.ai/api/v1/models",
-  "method": "Retail equivalent for recorded tokens, including retries. Use standard input rates where cache discounts are unknown. Output includes reasoning once. Exclude requests rejected before inference. Prices do not represent account charges. DeepSeek V4.1 Flash (1017) uses fixed OpenRouter base rates for comparison. Time-of-day price overrides are excluded. Amazon Ergo 1.0 excludes one interrupted response with no reported token counts. DeepSeek V4.1 Flash (1214) uses fixed OpenRouter base rates and excludes three interrupted responses with no reported token counts.",
+  "method": "Retail equivalent for recorded tokens, including retries. Use standard input rates where cache discounts are unknown. Output includes reasoning once. Exclude requests rejected before inference. Prices do not represent account charges. DeepSeek V4.1 Flash (1017) uses fixed OpenRouter base rates for comparison. Time-of-day price overrides are excluded. Amazon Ergo 1.0 excludes one interrupted response with no reported token counts. DeepSeek V4.1 Flash (1214) uses fixed OpenRouter base rates and excludes three interrupted responses with no reported token counts. Previously listed runs retain their December 13 rates. Claude Opus 5.6 and Sonnet 5.6 use Anthropic standard rates from December 21, 2026, including one-hour cache writes and usage from interrupted attempts.",
   "runs": {
     "r6-16f55280a1c8c4ac": {
       "model": "gpt-6.3-astra",
@@ -276,6 +276,40 @@
         "output": 0.6
       },
       "estimated_cost_usd": 5.529703
+    },
+    "r6-526376e6b2e4844b": {
+      "model": "claude-opus-5-6",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "tokens": {
+        "input": 1768,
+        "cache_read": 0,
+        "cache_write": 22640488,
+        "output": 837042
+      },
+      "usd_per_million": {
+        "input": 4,
+        "cache_read": 0.2,
+        "cache_write": 8,
+        "output": 20
+      },
+      "estimated_cost_usd": 197.871816
+    },
+    "r6-6d53233d36b6c6e3": {
+      "model": "claude-sonnet-5-6",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "tokens": {
+        "input": 1576,
+        "cache_read": 0,
+        "cache_write": 18671355,
+        "output": 1754279
+      },
+      "usd_per_million": {
+        "input": 2,
+        "cache_read": 0.1,
+        "cache_write": 4,
+        "output": 10
+      },
+      "estimated_cost_usd": 92.231362
     }
   }
 }
