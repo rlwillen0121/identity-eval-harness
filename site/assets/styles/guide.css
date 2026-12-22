@@ -32,6 +32,10 @@
 .company details { flex-basis: 100%; font-size: 13px; }
 .company details p { margin-top: 10px; }
 .company details ul { margin-top: 4px; }
+.company details .previews { display: block; }
+.company details .previews li + li { margin-top: 6px; }
+.company blockquote { margin: 4px 0 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--ink-2); }
+.continuity + .continuity { margin-top: 8px; }
 .company details code { font-family: var(--mono); overflow-wrap: anywhere; }
 .steps summary, .company summary { cursor: pointer; color: var(--accent-ink); font-size: 14px; font-weight: 550; }
 .steps details p { margin-top: 14px; font-size: 14px; }

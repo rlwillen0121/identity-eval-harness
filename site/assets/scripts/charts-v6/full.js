@@ -27,6 +27,7 @@ export function fullChartData({ confirmatory, categories = [], regimes = [] }) {
         estimated_cost_usd: Number.isFinite(analysis.estimated_cost_usd) ? analysis.estimated_cost_usd : undefined,
         total_tokens: analysis.total_tokens,
         mean_task_time_s: analysis.mean_task_time_s,
+        total_time_s: Number.isFinite(analysis.mean_task_time_s) ? analysis.mean_task_time_s * confirmatory.scenarios : null,
       },
     };
   });
