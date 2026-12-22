@@ -4,9 +4,9 @@ const headings = {
   d1_reconcile: ['Connect &', 'reconcile'],
   d2_lifecycle: ['Joiners, movers', 'and leavers'],
   d3_reviews: ['Requests &', 'access reviews'],
-  d4_leases: ['Least privilege', 'and leases'],
+  d4_leases: ['Just-in-time', 'access'],
   d5_sso: ['SSO & session', 'policy'],
-  d6_agents: ['Workloads &', 'AI agents'],
+  d6_agents: ['Non-human IDs', '& AI agents'],
   d7_cloud: ['Cloud', 'permissions'],
   d8_cutovers: ['Safe cutovers', 'and rollover'],
   identity_resolution: ['Matching', 'identities'],
@@ -21,7 +21,7 @@ const headings = {
 
 export function mount(root, data, store) {
   return heatmap(root, data, store, {
-    title: 'Control pass rates by domain',
+    title: 'Checks passed by IAM area',
     subtitle: '',
     empty: 'No full-suite results by IAM domain are available yet.',
     scrollLabel: 'columns',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { companies, companyFor, domains, matchesTask, pairs, postures } from '../assets/scripts/public-dev.js';
+import { companies, companyFor, domains, matchesTask, pairs, postures, previewLabels } from '../assets/scripts/public-dev.js';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
@@ -14,11 +14,13 @@ test('the public task browser contains six matched pairs and only public brief f
   ]);
   for (const pair of pairs) {
     assert.deepEqual(pair.companies.map(c => c.shape).sort(), ['deep', 'lite']);
+    assert.ok(pair.scenario && pair.continuity);
     for (const company of pair.companies) {
       assert.deepEqual(Object.keys(company).sort(),
         ['assignment', 'domains', 'id', 'name', 'posture', 'previews', 'rule', 'shape']);
       assert.ok(company.assignment.includes(pair.protect));
       assert.ok(company.previews.includes('target-readback'));
+      assert.ok(company.previews.every(event => previewLabels[event]));
       assert.ok(postures[company.posture]);
       assert.equal(new Set(company.domains).size, 3);
       assert.ok(company.domains.every(n => domains[n]));

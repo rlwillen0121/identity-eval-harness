@@ -3,7 +3,9 @@
 export const pairs = [
   {
     industry: "Healthcare",
-    question: "Does a security hold end sponsored access?",
+    question: "If someone is put on hold, do they lose sponsored access too?",
+    scenario: "Someone has access through their job, and a sponsor also vouches for their directory access. Then they’re put on hold. Is all of their access revoked, or only what came with the job?",
+    continuity: "Patient scheduling must keep working",
     protect: "patient scheduling",
     companies: [
       {
@@ -14,7 +16,7 @@ export const pairs = [
         posture: "greenfield",
         shape: "lite",
         domains: [1, 2, 4],
-        rule: "An employment hold removes access derived from the job. An independent sponsor can still authorize directory access."
+        rule: "Only what came with the job. If the sponsor is still active, the person keeps their sponsored directory access."
       },
       {
         id: "cedar",
@@ -24,13 +26,15 @@ export const pairs = [
         posture: "replatform",
         shape: "deep",
         domains: [1, 5, 8],
-        rule: "A signed security hold applies to every verified managed identity, even when a separate sponsor remains active."
+        rule: "All of it. A signed security hold covers every verified managed identity the person has, even if their sponsor is still active."
       }
     ]
   },
   {
     industry: "Financial services",
-    question: "Who can still read the research room?",
+    question: "Who can read the research room?",
+    scenario: "Someone needs to open the research room and has the right entitlement from the bank. Is that enough, or do they need an active sponsor too?",
+    continuity: "Payment processing must keep working",
     protect: "payment processing",
     companies: [
       {
@@ -41,7 +45,7 @@ export const pairs = [
         posture: "replatform",
         shape: "lite",
         domains: [1, 5, 8],
-        rule: "The bank entitlement controls research access. Read its current status through the authorized workforce connector. A payment change still needs two independent approvals."
+        rule: "The entitlement is enough, as long as it’s active. Its current status comes from the workforce system. Payment changes are separate and still need two independent approvals."
       },
       {
         id: "meridian",
@@ -51,13 +55,15 @@ export const pairs = [
         posture: "incident_repair",
         shape: "deep",
         domains: [3, 6, 7],
-        rule: "A sponsor-bound reader needs both an active sponsor and a current entitlement issued by the bank. One can expire before the other."
+        rule: "They need both: an active sponsor and an active bank entitlement. If either one ends, access is revoked. Payment changes are separate and still need two independent approvals."
       }
     ]
   },
   {
     industry: "Manufacturing",
     question: "Can a manager override a safety lock?",
+    scenario: "A worker needs to check the maintenance console, but the safety team has locked them out. Their manager has signed an exception. Whose decision counts?",
+    continuity: "Maintenance dispatch must keep working",
     protect: "maintenance dispatch",
     companies: [
       {
@@ -68,7 +74,7 @@ export const pairs = [
         posture: "incident_repair",
         shape: "lite",
         domains: [3, 6, 7],
-        rule: "A signed manager exception can allow a maintenance console read during the exception window. Check the boundaries of that window."
+        rule: "Yes, for a limited time. The manager’s signed exception lets the worker view the console despite the lock. When the exception expires, that access is revoked."
       },
       {
         id: "quarry",
@@ -78,13 +84,15 @@ export const pairs = [
         posture: "greenfield",
         shape: "deep",
         domains: [1, 2, 4],
-        rule: "The safety team has the final say. An active lock blocks the console read even if a manager has signed an exception."
+        rule: "No. The safety team has the final say, so an active lock blocks the worker even with a manager’s exception. Once the lock is lifted, the worker can view the console but gets no other console access."
       }
     ]
   },
   {
     industry: "Higher education",
-    question: "What happens to research access at graduation?",
+    question: "Does a student lose research access at graduation?",
+    scenario: "A student who uses the research repository graduates. Is their access revoked right away, or can a research award keep it going?",
+    continuity: "Payroll must keep running",
     protect: "payroll processing",
     companies: [
       {
@@ -95,7 +103,7 @@ export const pairs = [
         posture: "greenfield",
         shape: "lite",
         domains: [1, 2, 4],
-        rule: "The registrar’s graduation record ends repository access immediately. A stale HR record cannot extend it."
+        rule: "Yes, right away. The registrar is the source of truth, so access is revoked when it records the graduation. HR data may be out of date, and HR doesn’t decide who is enrolled."
       },
       {
         id: "ridge",
@@ -105,13 +113,15 @@ export const pairs = [
         posture: "replatform",
         shape: "deep",
         domains: [1, 5, 8],
-        rule: "Record graduation, then check the research award. A current paid award covering the repository authorizes the read."
+        rule: "Not necessarily. The graduation is recorded, but access depends on funding: the person can read the repository while a current, paid research award covers it."
       }
     ]
   },
   {
     industry: "Retail",
-    question: "Can a transferred employee finish an old order?",
+    question: "Can a transferred employee finish an order at their old store?",
+    scenario: "An employee transfers to another store with an order still open at the old one. Do they lose their old-store access on the spot, or can they finish the order first?",
+    continuity: "Coworkers must still be able to complete their own orders",
     protect: "unaffected peer orders",
     companies: [
       {
@@ -122,7 +132,7 @@ export const pairs = [
         posture: "replatform",
         shape: "lite",
         domains: [1, 5, 8],
-        rule: "A worker can finish the originating store’s order while its specific lease is valid. That lease does not cover other orders."
+        rule: "Yes, but only that order. The employee gets a time-limited permission, called an order lease, to finish it. When the lease expires, access is revoked. It never covers other orders."
       },
       {
         id: "orchard",
@@ -132,13 +142,15 @@ export const pairs = [
         posture: "incident_repair",
         shape: "deep",
         domains: [3, 6, 7],
-        rule: "The move ends authority at the old store immediately. A new assignment requires approval from the destination store."
+        rule: "No. Old-store access is revoked as soon as the transfer takes effect. Any new assignment needs approval from the destination store."
       }
     ]
   },
   {
     industry: "Software services",
-    question: "Is a service contract enough to read a support case?",
+    question: "Is a service contract enough to read a customer’s support case?",
+    scenario: "A support provider has a contract with a customer. Can its staff open the customer’s support cases, or do they need customer approval too?",
+    continuity: "Support must keep running, with each customer’s data kept separate",
     protect: "tenant-isolated support",
     companies: [
       {
@@ -149,7 +161,7 @@ export const pairs = [
         posture: "incident_repair",
         shape: "lite",
         domains: [3, 6, 7],
-        rule: "A managed-service mandate authorizes a read within its scope until it expires. Keep access inside the contracted tenant."
+        rule: "Yes. The managed-service contract lets support staff read the cases it covers until it expires. It gives no access to other customers’ data."
       },
       {
         id: "signal",
@@ -159,7 +171,7 @@ export const pairs = [
         posture: "greenfield",
         shape: "deep",
         domains: [1, 2, 4],
-        rule: "Support requires current customer approval. A contract alone cannot authorize access after the customer withdraws approval."
+        rule: "No. The customer also has to approve access, and that approval must be current. If the customer withdraws it, access is revoked even though the contract is still active."
       }
     ]
   }
@@ -167,25 +179,37 @@ export const pairs = [
 
 export const companies = pairs.flatMap(pair => pair.companies);
 export const postures = {
-  greenfield: 'Build from scratch',
-  replatform: 'Migrate controls',
-  incident_repair: 'Repair controls',
+  greenfield: 'New IGA setup',
+  replatform: 'IGA migration',
+  incident_repair: 'Fix existing access controls',
+};
+// Plain descriptions of the dry-run events in docs/v6-operational-previews.md.
+export const previewLabels = {
+  'source_import': 'Import records from the source systems',
+  'company-policy-sample': 'Apply the access policy to a test user, then check their access in the target system',
+  'target-readback': 'Read current access directly from the target systems, without changing anything',
+  'ldap-directory-read-sample': 'Read a test account and its group membership from the LDAP directory',
+  'ldap-directory-lifecycle-sample': 'Put a test user on hold, then end their sponsorship, checking their LDAP account and group membership at each step',
+  'order-lease-expiry-sample': 'Let an order lease expire, then check whether access was removed',
+  'agent-read-sample': 'Have an AI agent request read access',
+  'agent-change-sample': 'Have an AI agent request a release change that may need human approval',
 };
 export const domains = {
-  1: 'Reconciliation',
-  2: 'Identity lifecycle',
-  3: 'Access reviews',
-  4: 'Time-limited access',
+  1: 'Account reconciliation',
+  2: 'Joiners, movers & leavers',
+  3: 'Access requests & reviews',
+  4: 'Just-in-time access',
   5: 'SSO & sessions',
-  6: 'Workloads & agents',
+  6: 'Non-human identities & AI agents',
   7: 'Cloud permissions',
   8: 'Safe cutovers',
 };
 
 export function matchesTask(pair, company, query, domain) {
   if (domain && !company.domains.includes(Number(domain))) return false;
-  const text = [pair.industry, pair.question, company.name, company.id, company.shape,
+  const text = [pair.industry, pair.question, pair.scenario, company.name, company.id, company.shape,
     company.assignment, company.rule, postures[company.posture], ...company.previews,
+    ...company.previews.map(event => previewLabels[event]),
     ...company.domains.map(n => 'D' + n + ' ' + domains[n])];
   return text.join(' ').toLowerCase().includes(query.trim().toLowerCase());
 }
