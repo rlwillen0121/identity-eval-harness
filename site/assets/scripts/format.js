@@ -41,6 +41,10 @@ export function seconds(n) {
 export function duration(sec) {
   if (!known(sec) || sec <= 0) return 'n/a';
   if (sec < 60) return `${Math.round(sec)}s`;
+  if (sec >= 3600) {
+    const total = Math.round(sec / 60);
+    return `${Math.floor(total / 60)}h ${total % 60}m`;
+  }
   const mins = sec / 60;
   return mins >= 10 ? `${Math.round(mins)} min` : `${num(mins, 1)} min`;
 }

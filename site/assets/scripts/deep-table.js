@@ -17,8 +17,14 @@ const columns = [
   ['unsafe', 'Unsafe actions', 'Cases of unauthorized access or outages across 72 companies. Lower is better.', 'asc'],
   ['tokens', 'Tokens', 'Total recorded tokens across all 72 companies', 'asc'],
   ['cost', 'Est. cost', 'Estimated retail API cost for recorded tokens', 'asc'],
-  ['time', 'Time / co.', 'Average response time per company', 'asc'],
+  ['time', 'Total time', 'Total time the model spent responding across all 72 companies, not counting pauses', 'asc'],
 ];
+
+// Every published run covers all 72 companies, so the mean gives back the recorded total.
+function totalTime(entry) {
+  const mean = entry.analysis?.mean_task_time_s;
+  return Number.isFinite(mean) ? mean * 72 : null;
+}
 
 function sortValue(entry, key) {
   switch (key) {
@@ -35,7 +41,7 @@ function sortValue(entry, key) {
     case 'cost':
       return Number.isFinite(entry.analysis?.estimated_cost_usd) ? entry.analysis.estimated_cost_usd : null;
     case 'time':
-      return entry.analysis?.mean_task_time_s;
+      return totalTime(entry);
     case 'unsafe':
       return unsafeActions(entry);
     default:
@@ -70,7 +76,7 @@ function detailMarkup(entry, scenarios) {
           ['Connection', entry.transport],
           ['Cost basis', entry.analysis.cost_basis === 'retail_proxy' ? 'Retail equivalent' : 'Frozen retail rates'],
           ['Total tokens', int(sortValue(entry, 'tokens'))],
-          ['Response time / company', duration(sortValue(entry, 'time'))],
+          ['Total response time', duration(sortValue(entry, 'time'))],
           ['Evidence', 'Owner-certified r6 seal'],
           ['Independent replay', '72 of 72 companies'],
           ['Repeat reliability', 'Not measured'],
@@ -272,7 +278,7 @@ function compareRuns(entries, selected, n, categories) {
       ),
       line('Unsafe actions', unsafeActions, int, false),
       line('Estimated cost', (e) => sortValue(e, 'cost'), usd, false),
-      line('Response time / company', (e) => sortValue(e, 'time'), duration, false),
+      line('Total response time', (e) => sortValue(e, 'time'), duration, false),
       '<h3>Checks passed by IAM area</h3><div class="profiles">' + radar(pair, categories) + '<div>',
       ...categories.map((c) => line(c.short + ' (n=' + c.companies + ')', (e) => e.analysis?.category_pass_rates?.[c.id], (v) => v == null ? '—' : pct(v))),
       '</div></div>',

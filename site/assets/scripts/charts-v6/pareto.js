@@ -16,9 +16,9 @@ const METRICS = [
     tick: compact,
   },
   {
-    id: 'time', label: 'Time', accessibleLabel: 'Mean response time per company', field: 'mean_task_time_s',
+    id: 'time', label: 'Time', accessibleLabel: 'Total response time', field: 'total_time_s',
     title: 'response time', trend: 'response time rises', zero: '0s',
-    axisLabel: 'Response time per company (log scale)',
+    axisLabel: 'Total response time across all companies (log scale)',
     tick: formatTimeTick,
   },
 ];
@@ -186,7 +186,7 @@ export function mount(root, data, store) {
         ...SCORE_METRICS.filter((score) => score.id !== scoreMetric.id).map((score) => [score.tooltipLabel(data.scenarios ?? 72), score.format(m)]),
         ['Estimated total cost', usd(m.usage?.estimated_cost_usd)],
         ['Total tokens', compact(m.usage?.total_tokens)],
-        ['Mean response time per company', formatTaskTime(m.usage?.mean_task_time_s)],
+        ['Total response time', formatTaskTime(m.usage?.total_time_s)],
       ],
     }));
     const plan = labelPlan(positive, frontier, metric, width);

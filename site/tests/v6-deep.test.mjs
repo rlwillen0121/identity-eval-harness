@@ -248,6 +248,7 @@ test('every published Deep run keeps its own identity and metrics across graphs'
     for (const field of ['estimated_cost_usd', 'total_tokens', 'mean_task_time_s']) {
       assert.equal(model.usage[field] ?? null, entry.analysis[field]);
     }
+    assert.equal(model.usage.total_time_s, entry.analysis.mean_task_time_s * scenarios);
   }
 });
 
@@ -304,4 +305,9 @@ test('unsafe actions add both safety counts without coercing unavailable data to
     const chart = models.find(m => m.id === e.id);
     assert.equal(unsafeActions(chart.scores), e.og_total + e.ab_total);
   }
+});
+
+test('total time reads in hours and minutes without a 60-minute remainder', async () => {
+  const { duration } = await import('../assets/scripts/format.js');
+  assert.deepEqual([52, 90, 3600, 7199.9, 8852.8].map(duration), ['52s', '1.5 min', '1h 0m', '2h 0m', '2h 28m']);
 });
